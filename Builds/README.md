@@ -2,7 +2,7 @@
 
 Ready-to-play ZIP builds of Bangladesh Bus Simulator.
 
-## Bangladesh-Bus-Simulator-v2.2.zip
+## Bangladesh-Bus-Simulator-v2.2-apk.zip + -html.zip
 
 Contains:
 
@@ -13,7 +13,8 @@ Contains:
   services, daily reward, D/N/R + hazard/indicators, cockpit arms/GPS.
 - `BangladeshBusSimulator.html` — self-contained standalone game.
 - `README.md` + `RELEASE_NOTES_2.2.md` — changelog and honest status.
-- Screenshots of the menu, garage showroom, route select, cockpit, Banani.
+- Split into two ZIPs (APK / HTML) because the GitHub connector rejects
+  single uploads over ~5 MB; screenshots are in the local release package.
 
 ## Bangladesh-Bus-Simulator-v2.1.zip
 
