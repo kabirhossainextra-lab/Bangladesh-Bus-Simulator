@@ -1,1 +1,1 @@
-Bangladesh Bus Simulator Update 2.0 — 7 Unity C# scripts and setup guide. Unity 2022.3 LTS / URP. Keyboard prototype; Android touch controls planned for Update 2.1.
+Bangladesh Bus Simulator Update 2.1 — 10 Unity C# scripts and setup guide. Unity 2022.3 LTS / URP. Keyboard prototype plus Android touch steering wheel/pedals, WheelCollider controller, and passenger/stop system with the Khilkhet stop.

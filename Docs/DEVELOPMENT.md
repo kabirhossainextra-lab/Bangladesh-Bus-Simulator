@@ -24,6 +24,22 @@ The project has two tracks:
    - `BusAudioController` → engine pitch follows RPM
    - `BusInput` → keyboard control scheme
 
+## Update 2.1 highlights
+
+- Touch steering wheel UI in the playable game (drag/rotate ±135°,
+  auto-centering, sensitivity setting, Settings toggle) alongside the
+  existing ◀ ▶ buttons and keyboard steering
+- Khilkhet (খিলক্ষেত) is a real route stop between Airport and Farmgate:
+  shelter + Bangla/English signage, passenger queue, fares, minimap and
+  nav integration; route is Uttara → Airport → Khilkhet → Farmgate →
+  Gulistan → Mirpur → Uttara
+- Passenger polish: queue shuffles forward, boarding/alighting walkers,
+  running + final group fare popup
+- New Unity scripts: `BusTouchControls.cs` (touch wheel + pedals),
+  `BusWheelController.cs` (WheelCollider suspension/tire grip) and
+  `BusPassengerSystem.cs` (stops/queue/boarding/fares, incl. Khilkhet)
+- Android versionName 2.1 / versionCode 3, same package/signing/save key
+
 ## Update 2.0 highlights
 
 - 5-gear gearbox with per-gear top speeds and auto-shift points

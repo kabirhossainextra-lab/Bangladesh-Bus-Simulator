@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Bangladesh Bus Simulator — Update 2.0</title>
+<title>Bangladesh Bus Simulator — Update 2.1</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#06121f;font-family:'Segoe UI',system-ui,Roboto,Arial,sans-serif;color:#fff}
@@ -67,7 +67,13 @@ label.set{display:block;margin:12px 0 4px;font-weight:700}
 .bars .fill{height:100%}
 #fuelFill{background:linear-gradient(90deg,#ff9800,#ffd23f)}#dmgFill{background:linear-gradient(90deg,#00e676,#69f0ae)}
 #rpmFill{background:linear-gradient(90deg,#00c2ff,#ff5252)}
-#touchL{position:absolute;left:14px;bottom:16px;display:flex;gap:12px;pointer-events:auto}
+#touchL{position:absolute;left:14px;bottom:16px;display:flex;gap:12px;align-items:flex-end;pointer-events:auto}
+#steerWheelWrap{width:150px;height:150px;border-radius:50%;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab;flex:none}
+#steerWheelWrap:active{cursor:grabbing}
+#steerWheel{width:146px;height:146px;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55));pointer-events:none}
+#steerBtnsCol{display:flex;flex-direction:column;gap:8px}
+#steerBtnsCol .steerBtn{width:64px;height:64px;font-size:26px}
+#wheelLabel{position:absolute;left:14px;bottom:170px;width:150px;text-align:center;font-size:12px;font-weight:800;color:#c9f5df;text-shadow:0 2px 6px #000}
 #touchR{position:absolute;right:14px;bottom:16px;display:flex;gap:12px;align-items:flex-end;pointer-events:auto}
 .pedal{width:78px;height:96px;border-radius:16px;border:2px solid rgba(255,255,255,.4);color:#fff;font-weight:900;font-size:14px;cursor:pointer;opacity:.92}
 #btnGas{background:linear-gradient(180deg,#00c853,#007a3d)}#btnBrake{background:linear-gradient(180deg,#e53935,#8e1414)}
@@ -76,7 +82,7 @@ label.set{display:block;margin:12px 0 4px;font-weight:700}
 #sideBtns{position:absolute;right:12px;top:86px;display:flex;flex-direction:column}
 #toast{position:absolute;left:50%;top:16%;transform:translateX(-50%);background:rgba(4,30,24,.92);border:1px solid #2eff8f;color:#eafff2;padding:12px 22px;border-radius:14px;font-size:17px;font-weight:700;text-align:center;display:none;max-width:88vw;z-index:30;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 #prompt{position:absolute;left:50%;bottom:24%;transform:translateX(-50%);background:rgba(20,16,2,.9);border:1px solid #ffd23f;color:#fff6d5;padding:10px 20px;border-radius:12px;font-size:16px;font-weight:700;display:none;text-align:center;z-index:16}
-#gearBtns{position:fixed;left:14px;bottom:112px;display:flex;gap:6px;pointer-events:auto;z-index:16}
+#gearBtns{position:fixed;left:246px;bottom:16px;display:flex;gap:6px;pointer-events:auto;z-index:16}
 .gearBtn{min-width:52px;height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.4);background:rgba(4,22,36,.85);color:#fff;font-weight:900;font-size:15px;cursor:pointer;padding:0 10px}
 .gearBtn:active{background:#0a7a4d}.gearBtn:disabled{opacity:.35}
 #btnTrans{color:#2eff8f;border-color:#2eff8f;min-width:86px}
@@ -92,9 +98,9 @@ label.set{display:block;margin:12px 0 4px;font-weight:700}
 #rotateWarn{position:fixed;inset:0;z-index:99;background:#06121f;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:20px;font-weight:700}
 @media (orientation:portrait){#rotateWarn{display:flex}}
 @media (max-height:780px){#menuBtns .btn{padding:7px 12px;font-size:14px;margin:4px 0}#menuFoot{font-size:10px;padding:6px}#menuFoot .fi{font-size:15px}}
-@media (max-height:500px){#minimap{width:118px;height:90px}#minimapWrap{top:72px}
+@media (max-height:500px){#steerWheelWrap{width:126px;height:126px}#steerWheel{width:122px;height:122px}#wheelLabel{bottom:146px;width:126px}#steerBtnsCol .steerBtn{width:54px;height:54px}#minimap{width:118px;height:90px}#minimapWrap{top:72px}
 #sideBtns{top:72px}#sideBtns .hudBtn{width:44px;height:44px;font-size:18px}
-#gearBtns{bottom:104px}.gearBtn{height:40px;min-width:48px}#btnTrans{min-width:80px}
+#gearBtns{bottom:16px;left:238px}.gearBtn{height:40px;min-width:48px}#btnTrans{min-width:80px}
 #gaugeWrap{bottom:112px}.bars{width:140px}#speedNum{font-size:28px}
 #menuBtns{top:54%}#menuBtns .btn{padding:7px 12px;font-size:14px;margin:4px 0}#menuFoot{display:none}.sheet{max-height:96vh}}
 </style></head><body>
@@ -111,7 +117,7 @@ label.set{display:block;margin:12px 0 4px;font-weight:700}
       <span class="chip">💰 <b id="menuMoney">৳0</b></span>
       <span class="chip">⭐ Lv <b id="menuLevel">1</b></span>
       <span class="chip">🚌 <b id="menuBus">City Local</b></span>
-      <span class="chip versionChip">✨ UPDATE <b>2.0</b></span>
+      <span class="chip versionChip">✨ UPDATE <b>2.1</b></span>
       <button class="chip" id="btnMusicMenu" style="cursor:pointer;color:#fff;font-family:inherit">🎵 বাস ড্রাইভার ভাই ▶</button>
     </div>
   </div>
@@ -128,13 +134,12 @@ label.set{display:block;margin:12px 0 4px;font-weight:700}
     <button class="btn warn" id="btnExit"><span class="ic">🚪</span>Exit</button>
   </div>
   <div id="whatsNew" class="panel">
-    <h3>✨ What's New in Update 2.0</h3>
+    <h3>✨ What's New in Update 2.1</h3>
     <ul>
-      <li>⚙️ <b>5-gear gearbox</b> — AUTO / MANUAL (M key), shift with [ ] or − / + buttons, reverse gear R</li>
-      <li>🅿️ <b>Handbrake</b> (Space) with drift, stronger brakes, realistic grip &amp; downforce</li>
-      <li>🎛️ Dashboard: gear + AUTO/MANUAL, RPM rises per gear, engine sound follows RPM</li>
-      <li>🚪 Front + rear doors animate smoothly (E key) — blocked while moving</li>
-      <li>📷 Smoother chase camera</li>
+      <li>🛞 <b>Touch steering wheel</b> — drag/rotate the wheel to steer, it auto-centers when you let go (◀ ▶ buttons still work; toggle in Settings)</li>
+      <li>🚏 <b>New stop: Khilkhet খিলক্ষেত</b> — Airport → Khilkhet → Farmgate, with queue, passengers and fares</li>
+      <li>🧑‍🤝‍🧑 Passengers queue up, walk to the door, and the group fare total pops up (মোট ভাড়া)</li>
+      <li>⚙️ 5-gear AUTO/MANUAL gearbox, handbrake drift and RPM dashboard from Update 2.0</li>
       <li>🎵 <b>বাস ড্রাইভার ভাই</b> গান — বাস চালানোর সময় বাজবে (🎵 বাটন)</li>
     </ul>
     <button class="btn primary small" id="btnWhatsNewOk">✔ Got it!</button>
@@ -151,7 +156,7 @@ label.set{display:block;margin:12px 0 4px;font-weight:700}
 <div class="screen" id="scrSingle"><div class="sheet panel"><button class="closeX" data-close>✕</button>
   <h2>👤 Single Player</h2><div class="sub">Choose a mode, weather and start driving Dhaka's ring route.</div>
   <div class="row">
-    <div class="col card"><h3>🎟️ Career Route</h3><p>Uttara → Airport → Farmgate → Gulistan → Mirpur → Uttara.<br>Stop at each marked stop, open the doors, collect fares.</p>
+    <div class="col card"><h3>🎟️ Career Route</h3><p>Uttara → Airport → Khilkhet → Farmgate → Gulistan → Mirpur → Uttara.<br>Stop at each marked stop, open the doors, collect fares.</p>
       <button class="btn primary" id="btnStartRoute">▶ Start Route</button></div>
     <div class="col card"><h3>🛣️ Free Drive</h3><p>Explore freely. You can still pick up passengers at any bus stop and earn fares.</p>
       <button class="btn primary" id="btnStartFree">▶ Free Drive</button></div>
@@ -161,7 +166,7 @@ label.set{display:block;margin:12px 0 4px;font-weight:700}
   <option value="fog">🌫️ Foggy</option><option value="night">🌙 Night</option><option value="auto">🔄 Auto Cycle</option></select>
   <label class="set">🚗 Traffic Density</label>
   <select id="selTraffic"><option value="0">Low</option><option value="1" selected>Medium</option><option value="2">High (Dhaka jam!)</option></select>
-  <p style="color:#bfe9d6;font-size:13px">Controls — Touch: steering + pedals + gear −/+ + AUTO/MANUAL + handbrake. PC: W A S D / arrows, Space = handbrake, E/O = doors, M = AUTO/MANUAL, [ ] = shift gear, C = camera, H = horn, L = lights, P/Esc = pause.</p>
+  <p style="color:#bfe9d6;font-size:13px">Controls — Touch: drag the steering wheel (or ◀ ▶ buttons) + pedals + gear −/+ + AUTO/MANUAL + handbrake. PC: W A S D / arrows, Space = handbrake, E/O = doors, M = AUTO/MANUAL, [ ] = shift gear, C = camera, H = horn, L = lights, P/Esc = pause.</p>
 </div></div>
 
 <!-- GARAGE -->
@@ -188,7 +193,7 @@ label.set{display:block;margin:12px 0 4px;font-weight:700}
 
 <!-- MAP -->
 <div class="screen" id="scrMap"><div class="sheet panel"><button class="closeX" data-close>✕</button>
-  <h2>🗺️ Dhaka Ring Map</h2><div class="sub">Dhaka-inspired district loop (not an exact replica). Route: Uttara → Airport → Farmgate → Gulistan → Mirpur.</div>
+  <h2>🗺️ Dhaka Ring Map</h2><div class="sub">Dhaka-inspired district loop (not an exact replica). Route: Uttara → Airport → Khilkhet → Farmgate → Gulistan → Mirpur.</div>
   <canvas id="bigMap" width="760" height="440" style="width:100%;border-radius:12px;background:#0b2e22"></canvas>
 </div></div>
 
@@ -200,8 +205,8 @@ label.set{display:block;margin:12px 0 4px;font-weight:700}
 <!-- MULTIPLAYER -->
 <div class="screen" id="scrMulti"><div class="sheet panel"><button class="closeX" data-close>✕</button>
   <h2>👥 Multiplayer</h2><div class="sub">Honest status — no fake lobby.</div>
-  <div class="card"><p><b>Online multiplayer is planned for a future update — it is not in Update 2.0.</b></p>
-  <p>Real online driving needs a game server (rooms, synced buses, anti-cheat money checks). Update 2.0 adds the 5-gear AUTO/MANUAL gearbox, handbrake and dashboard from the Unity prototype scripts. A fake "online" lobby would be dishonest, so it is not included.</p>
+  <div class="card"><p><b>Online multiplayer is planned for a future update — it is not in Update 2.1.</b></p>
+  <p>Real online driving needs a game server (rooms, synced buses, anti-cheat money checks). Update 2.1 adds the touch steering wheel, the Khilkhet stop and passenger queue polish on top of the 2.0 gearbox/handbrake/dashboard. A fake "online" lobby would be dishonest, so it is not included.</p>
   <p>Planned for a future update: 2–8 player private rooms, route convoys and shared terminals.</p></div>
   <button class="btn primary" data-close>✔ Got it — back to menu</button>
 </div></div>
@@ -225,6 +230,7 @@ label.set{display:block;margin:12px 0 4px;font-weight:700}
   <label class="set">🎶 Music Volume <span id="musicVolVal"></span></label>
   <input type="range" id="setMusicVol" min="0" max="100" value="55">
   <div class="toggle">📳 Camera Shake <div class="tgl on" id="tglShake"></div></div>
+  <div class="toggle">🛞 Touch Steering Wheel <div class="tgl on" id="tglWheel"></div></div>
 </div></div>
 
 <!-- PROFILE -->
@@ -264,7 +270,24 @@ label.set{display:block;margin:12px 0 4px;font-weight:700}
     ⛽ Fuel<div class="track"><div class="fill" id="fuelFill" style="width:100%"></div></div>
     🔧 Condition<div class="track"><div class="fill" id="dmgFill" style="width:100%"></div></div></div>
   </div>
-  <div id="touchL"><button class="steerBtn" id="btnLeft">◀</button><button class="steerBtn" id="btnRight">▶</button></div>
+  <div id="wheelLabel">🛞 স্টিয়ারিং হুইল</div>
+  <div id="touchL">
+    <div id="steerWheelWrap" title="Drag to steer">
+      <svg id="steerWheel" viewBox="0 0 200 200" aria-label="Steering wheel">
+        <circle cx="100" cy="100" r="92" fill="none" stroke="#14181c" stroke-width="17"/>
+        <circle cx="100" cy="100" r="92" fill="none" stroke="#3a434c" stroke-width="17" stroke-dasharray="4 10" opacity=".55"/>
+        <circle cx="100" cy="100" r="80" fill="rgba(6,24,40,.35)" stroke="rgba(255,255,255,.25)" stroke-width="2"/>
+        <path d="M100 100 L26 138 A84 84 0 0 1 40 66 Z" fill="#1d252d"/>
+        <path d="M100 100 L174 138 A84 84 0 0 0 160 66 Z" fill="#1d252d"/>
+        <path d="M88 100 h24 l5 82 a84 84 0 0 1 -34 0 Z" fill="#1d252d"/>
+        <rect x="94" y="2" width="12" height="22" rx="5" fill="#ffd23f"/>
+        <circle cx="100" cy="100" r="27" fill="#0a6b4f" stroke="#ffd23f" stroke-width="3"/>
+        <circle cx="100" cy="100" r="11" fill="#f42a41"/>
+        <text x="100" y="146" text-anchor="middle" font-size="15" font-weight="800" fill="#ffffff">BD BUS</text>
+      </svg>
+    </div>
+    <div id="steerBtnsCol"><button class="steerBtn" id="btnLeft">◀</button><button class="steerBtn" id="btnRight">▶</button></div>
+  </div>
   <div id="touchR"><button class="pedal" id="btnHandbrake">🅿️<br>HAND</button><button class="pedal" id="btnBrake">🛑<br>BRAKE</button><button class="pedal" id="btnGas">▲<br>GAS</button></div>
   <div id="prompt"></div><div id="farePop"></div>
 </div>

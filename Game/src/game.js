@@ -1,5 +1,7 @@
 'use strict';
-/* Bangladesh Bus Simulator — Update 2.0 (Three.js).
+/* Bangladesh Bus Simulator — Update 2.1 (Three.js).
+   v2.1: touch steering wheel UI, Khilkhet stop (Airport -> Khilkhet ->
+   Farmgate), passenger queue + group fare popup polish.
    v2.0 ports the uploaded Unity prototype scripts (update-2.0-source/):
    BusGearbox (AUTO/MANUAL 5 gears, ratios 1/.82/.68/.56/.46, reverse .45,
    auto-shift 10/23/36/48 km/h), BusController physics (max ~85 km/h,
@@ -48,7 +50,7 @@ const MISSIONS=[
 function defaultSave(){return{money:20000,xp:0,level:1,bus:'local',owned:['local','coach','double'],
  paints:{},fuel:100,condition:100,upgrades:{engine:0,brake:0,tank:0},
  stats:{paxTotal:0,kmTotal:0,fareTotal:0,routesDone:0,parked:0,crashes:0,bestRating:0},
- missionsDone:[],whatsNew20:false,settings:{quality:1,traffic:1,weather:'sunny',sens:100,sound:true,amb:true,shake:true,autoGear:true,musicOn:true,musicVol:55},
+ missionsDone:[],whatsNew20:false,whatsNew21:false,settings:{quality:1,traffic:1,weather:'sunny',sens:100,sound:true,amb:true,shake:true,autoGear:true,musicOn:true,musicVol:55,wheel:true},
  started:false};}
 let S=defaultSave();
 try{const raw=localStorage.getItem(SAVE_KEY);if(raw){const p=JSON.parse(raw);
@@ -194,6 +196,7 @@ function lanePos(s,offset){const p=loopPoint(s);return{x:p.x+p.ox*offset,z:p.z+p
 const STOPS=[
  {name:'Uttara', bn:'উত্তরা', s:40},
  {name:'Airport', bn:'বিমানবন্দর', s:STRAIGHT_X-30},
+ {name:'Khilkhet', bn:'খিলক্ষেত', s:STRAIGHT_X+ARC+STRAIGHT_Z*0.10},
  {name:'Farmgate', bn:'ফার্মগেট', s:STRAIGHT_X+ARC+STRAIGHT_Z*0.45},
  {name:'Gulistan', bn:'গুলিস্তান', s:STRAIGHT_X+ARC+STRAIGHT_Z+ARC+STRAIGHT_X*0.55},
  {name:'Mirpur', bn:'মিরপুর', s:STRAIGHT_X+ARC+STRAIGHT_Z+ARC+STRAIGHT_X+ARC+STRAIGHT_Z*0.5},
@@ -550,10 +553,11 @@ function buildStops(){
   stopObjs.push({def:st,idx:idx,waiting:waiting,zoneMesh:zone,cooldown:0});
  });
 }
+function queueSlot(so,i){return lanePos(so.def.s-6+i*1.5,ROAD_W/2+2.2);}
 function refillStop(so){
  while(so.waiting.length<randi(4,8)){
   const person=makePerson();const i=so.waiting.length;
-  const q=lanePos(so.def.s-6+i*1.5,ROAD_W/2+2.2);
+  const q=queueSlot(so,i);
   person.position.set(q.x,0,q.z);person.rotation.y=Math.atan2(-q.ox,-q.oz);
   world.add(person);so.waiting.push(person);}
 }
@@ -971,7 +975,7 @@ function updateWeather(dt){
 
 /* ---------- Input ---------- */
 function isDriving(){return player.mode==='route'||player.mode==='free';}
-const input={gas:false,brake:false,left:false,right:false,handbrake:false};
+const input={gas:false,brake:false,left:false,right:false,handbrake:false,wheelSteer:0,wheelActive:false};
 const keyMap={KeyW:'gas',ArrowUp:'gas',KeyS:'brake',ArrowDown:'brake',
  KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'handbrake'};
 addEventListener('keydown',e=>{
@@ -1000,6 +1004,41 @@ function bindHold(id,prop){
 }
 bindHold('btnGas','gas');bindHold('btnBrake','brake');bindHold('btnHandbrake','handbrake');
 bindHold('btnLeft','left');bindHold('btnRight','right');
+/* ---------- Touch steering wheel (Update 2.1) ---------- */
+const WHEEL_MAX_DEG=135;
+let wheelAngleDeg=0,wheelLastPointerAng=null;
+function setWheelSteer(v){ // +1 = full right, -1 = full left
+ input.wheelSteer=clamp(v,-1,1);wheelAngleDeg=input.wheelSteer*WHEEL_MAX_DEG;drawSteerWheel();}
+function drawSteerWheel(){
+ const w=$('steerWheel');if(!w)return;
+ const deg=input.wheelActive?wheelAngleDeg:clamp(-player.steer*230,-WHEEL_MAX_DEG,WHEEL_MAX_DEG);
+ w.style.transform='rotate('+deg+'deg)';
+}
+function applyWheelVisibility(){
+ const wrap=$('steerWheelWrap');if(wrap)wrap.style.display=S.settings.wheel===false?'none':'flex';
+}
+(function bindSteerWheel(){
+ const wrap=$('steerWheelWrap');if(!wrap)return;
+ const angOf=e=>{const r=wrap.getBoundingClientRect();
+  return Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2))*180/Math.PI;};
+ wrap.addEventListener('pointerdown',e=>{e.preventDefault();sfx.init();
+  input.wheelActive=true;wheelLastPointerAng=angOf(e);
+  wrap.setPointerCapture&&e.pointerId!==undefined&&wrap.setPointerCapture(e.pointerId);});
+ wrap.addEventListener('pointermove',e=>{
+  if(!input.wheelActive||wheelLastPointerAng===null)return;
+  e.preventDefault();
+  const a=angOf(e);let d=a-wheelLastPointerAng;
+  if(d>180)d-=360;if(d<-180)d+=360;
+  wheelLastPointerAng=a;
+  const sens=.75+.45*(S.settings.sens/100); // steering sensitivity setting applies
+  wheelAngleDeg=clamp(wheelAngleDeg+d*sens,-WHEEL_MAX_DEG,WHEEL_MAX_DEG);
+  input.wheelSteer=wheelAngleDeg/WHEEL_MAX_DEG;
+  drawSteerWheel();});
+ const release=e=>{input.wheelActive=false;wheelLastPointerAng=null;};
+ wrap.addEventListener('pointerup',release);
+ wrap.addEventListener('pointercancel',release);
+ wrap.addEventListener('contextmenu',e=>e.preventDefault());
+})();
 
 /* ---------- Driving ---------- */
 let camMode=0; // 0 chase, 1 cockpit, 2 front, 3 top
@@ -1058,6 +1097,7 @@ function cycleCamera(){camMode=(camMode+1)%4;applyCockpitVisibility();toast('�
 function toggleLights(){player.lights=!player.lights;
  $('btnLights').classList.toggle('active',player.lights);sfx.click();}
 let boarding=null; // {stop, phase, queue:[], timer}
+let lastBoardingStats=null; // {stop,boarded,alighted,groupFare} for QA/HUD
 function toggleDoors(){
  if(Math.abs(player.speed)>1.2){toast('🚪 Doors blocked — stop the bus first ('+Math.round(Math.abs(player.speed)*3.6)+' km/h)');return;}
  if(boarding){toast('🧑‍🤝‍🧑 Passengers are boarding…');return;}
@@ -1084,7 +1124,7 @@ function tryBoarding(){
  const boardingCount=Math.min(so.waiting.length,space,randi(3,9));
  if(alighting.length===0&&boardingCount===0){
   toast('🚏 '+so.def.name+' — nobody to pick up right now');return;}
- boarding={stop:so,phase:'alight',alight:alighting.slice(),boardN:boardingCount,timer:0,walkers:[]};
+ boarding={stop:so,phase:'alight',alight:alighting.slice(),boardN:boardingCount,timer:0,walkers:[],groupFare:0,groupBoarded:0,groupAlighted:0};
  toast('🚏 '+so.def.name+' ('+so.def.bn+') — doors open',2200);
 }
 function doorWorldPos(){
@@ -1097,6 +1137,11 @@ function doorWorldPos(){
 function updateBoarding(dt){
  if(!boarding)return;
  boarding.timer-=dt;
+ // waiting queue shuffles forward toward the door as people board
+ boarding.stop.waiting.forEach((person,i)=>{
+  const q=queueSlot(boarding.stop,i);
+  person.position.x=lerp(person.position.x,q.x,Math.min(1,dt*2.4));
+  person.position.z=lerp(person.position.z,q.z,Math.min(1,dt*2.4));});
  // move walkers
  for(const w of boarding.walkers){
   const dx=w.tx-w.mesh.position.x,dz=w.tz-w.mesh.position.z;
@@ -1117,6 +1162,7 @@ function updateBoarding(dt){
    const person=makePerson();person.position.set(door.x,0,door.z);scene.add(person);
    const q=lanePos(so.def.s+rand(-4,6),ROAD_W/2+4.5);
    boarding.walkers.push({mesh:person,tx:q.x,tz:q.z,remove:true});
+   boarding.groupAlighted++;
    boarding.timer=.55;updatePaxHud();return;
   }
   boarding.phase='board';boarding.timer=.2;return;
@@ -1130,15 +1176,20 @@ function updateBoarding(dt){
    player.pax.push({dest:dest,fare:fare});
    addMoney(fare);S.stats.fareTotal+=fare;S.stats.paxTotal++;
    if(player.mode==='route')player.routeFare+=fare;
-   farePop('+'+fmtTk(fare));sfx.chime();addXP(4);
+   boarding.groupFare+=fare;boarding.groupBoarded++;
+   farePop('+'+fmtTk(fare)+'  (মোট +'+fmtTk(boarding.groupFare)+')');sfx.chime();addXP(4);
    boarding.walkers.push({mesh:person,tx:door.x,tz:door.z,remove:true});
    boarding.timer=.6;updatePaxHud();checkMissions();return;
   }
   // done
   const wasRouteStop=player.mode==='route'&&so.idx===player.routeNext;
+  lastBoardingStats={stop:so.def.name,boarded:boarding.groupBoarded,
+   alighted:boarding.groupAlighted,groupFare:boarding.groupFare};
+  if(boarding.groupBoarded>0)
+   farePop('🧑‍🤝‍🧑 '+boarding.groupBoarded+' জন উঠেছে • +'+fmtTk(boarding.groupFare));
   boarding=null;so.cooldown=performance.now()+45000;
   setTimeout(()=>refillStop(so),6000);
-  toast('✔ '+so.def.name+' done — close doors (🚪/E) and drive on. Passengers: '+player.pax.length,3000);
+  toast('✔ '+so.def.name+' done'+(lastBoardingStats.groupFare?' — fares +'+fmtTk(lastBoardingStats.groupFare):'')+' — close doors (🚪/E) and drive on. Passengers: '+player.pax.length,3000);
   if(wasRouteStop)advanceRoute(so.idx);
   save();return;
  }
@@ -1165,7 +1216,7 @@ function routeServedUttara(){
  S.stats.bestRating=Math.max(S.stats.bestRating,stars);
  checkMissions();save();
  showDialog('🏁 Route Complete!',
-  'Uttara → Airport → Farmgate → Gulistan → Mirpur → Uttara<br>'+
+  'Uttara → Airport → Khilkhet → Farmgate → Gulistan → Mirpur → Uttara<br>'+
   '⭐ Rating: '+'★'.repeat(stars)+'☆'.repeat(5-stars)+'<br>'+
   '🎟️ Fares earned: <b>'+fmtTk(player.routeFare)+'</b><br>'+
   '🏆 Completion reward: <b>'+fmtTk(reward)+'</b><br>'+
@@ -1178,7 +1229,7 @@ function updateRouteHud(){
  if(player.mode==='route'){
   const st=STOPS[player.routeNext];
   $('routeTitle').textContent='Next stop: '+st.name+' '+st.bn;
-  $('routeSub').textContent='Route Uttara → Airport → Farmgate → Gulistan → Mirpur';
+  $('routeSub').textContent='Route Uttara → Airport → Khilkhet → Farmgate → Gulistan → Mirpur';
  }else if(player.mode==='free'){
   $('routeTitle').textContent='Free Drive — Dhaka';
   $('routeSub').textContent='Pick up passengers at any yellow stop zone';
@@ -1190,7 +1241,11 @@ function updateDriving(dt){
  const grip=weather.current==='rain'?.72:1;
  // steering
  const sens=S.settings.sens/100;
- const steerTarget=(input.left?1:0)+(input.right?-1:0);
+ if(!input.wheelActive&&input.wheelSteer!==0){ // wheel auto-centers on release
+  input.wheelSteer=lerp(input.wheelSteer,0,Math.min(1,dt*6));
+  if(Math.abs(input.wheelSteer)<.01)input.wheelSteer=0;
+  wheelAngleDeg=input.wheelSteer*WHEEL_MAX_DEG;}
+ const steerTarget=clamp((input.left?1:0)+(input.right?-1:0)-input.wheelSteer,-1,1);
  const maxSteer=lerp(.62,.16,clamp(Math.abs(player.speed)*3.6/MAX_SPEED_KMH,0,1))*sens;
  player.steer=lerp(player.steer,steerTarget*maxSteer,Math.min(1,dt*7));
  // throttle / brake / reverse
@@ -1411,6 +1466,7 @@ function updateHud(rpm){
  const targetAng=Math.atan2(tx-player.x,tz-player.z);
  let rel=targetAng-player.yaw;
  $('navArrow').style.transform='rotate('+(-rel*180/Math.PI)+'deg)';
+ drawSteerWheel();
  drawMinimap();
 }
 function mapXY(x,z,w,h){return[(x+(RX+70))/(2*(RX+70))*w,(z+(RZ+60))/(2*(RZ+60))*h];}
@@ -1483,7 +1539,7 @@ function startDrive(mode){
  player.fuel=S.fuel;player.condition=S.condition;
  player.pax=[];player.doorsOpen=false;boarding=null;
  player.gearNum=1;player.gearDir=1;player.rpm=650;player.latVel=0;player.handbrake=false;
- input.gas=input.brake=input.handbrake=false;refreshTransUI();
+ input.gas=input.brake=input.handbrake=false;input.wheelSteer=0;input.wheelActive=false;wheelAngleDeg=0;refreshTransUI();
  $('btnDoors').classList.remove('active');
  spawnPlayerAtStop(0);
  camLook.set(player.x,2.2,player.z); // snap smoothed look to the bus
@@ -1515,8 +1571,8 @@ $('btnContinue').onclick=()=>{sfx.click();
  else showScreen('scrSingle');};
 $('btnNewGame').onclick=()=>{sfx.click();
  showDialog('🆕 New Game','Start a fresh career? Your money, buses, XP and missions will be reset.',
-  [{label:'✔ Yes, start fresh',primary:true,fn:()=>{const keepSettings=S.settings,keepWhats=S.whatsNew20;
-     S=defaultSave();S.settings=keepSettings;S.whatsNew20=keepWhats;save();
+  [{label:'✔ Yes, start fresh',primary:true,fn:()=>{const keepSettings=S.settings,keepWhats=S.whatsNew21;
+     S=defaultSave();S.settings=keepSettings;S.whatsNew21=keepWhats;save();
      player.autoGear=S.settings.autoGear!==false;refreshTransUI();player.fuel=100;player.condition=100;
      rebuildPlayerBus();refreshMoney();showScreen('scrSingle');
      toast('🆕 New career started — good luck, driver!');}},
@@ -1546,7 +1602,7 @@ $('btnMusicMenu').onclick=()=>toggleMusic();
 $('btnMusicHud').onclick=()=>toggleMusic();
 $('btnGearUp').onclick=()=>shiftUp();
 $('btnGearDown').onclick=()=>shiftDown();
-$('btnWhatsNewOk').onclick=()=>{S.whatsNew20=true;save();sfx.click();
+$('btnWhatsNewOk').onclick=()=>{S.whatsNew21=true;S.whatsNew20=true;save();sfx.click();
  $('whatsNew').classList.remove('on');};
 $('btnWeather').onclick=()=>{const order=['sunny','rain','fog','night'];
  const next=order[(order.indexOf(weather.current)+1)%order.length];
@@ -1667,6 +1723,7 @@ function syncSettingsUI(){
  $('tglSound').classList.toggle('on',S.settings.sound);
  $('tglAmb').classList.toggle('on',S.settings.amb);
  $('tglShake').classList.toggle('on',S.settings.shake);
+ $('tglWheel').classList.toggle('on',S.settings.wheel!==false);
  $('setTrans').value=player.autoGear?'auto':'manual';
  refreshMusicUI();
 }
@@ -1684,6 +1741,7 @@ function bindToggle(id,key,fn){$(id).onclick=()=>{S.settings[key]=!S.settings[ke
 bindToggle('tglSound','sound',()=>{if(sfx.master)sfx.master.gain.value=S.settings.sound?.9:0;});
 bindToggle('tglAmb','amb');
 bindToggle('tglShake','shake');
+bindToggle('tglWheel','wheel',()=>applyWheelVisibility());
 
 /* ---------- Build world & main loop ---------- */
 buildGround();buildRoads();buildBuildings();buildTreesAndLights();
@@ -1692,7 +1750,8 @@ rebuildPlayerBus();spawnPlayerAtStop(0);
 camera.position.set(player.x+13,5.4,player.z+13);camera.lookAt(player.x,2,player.z);
 ensureTraffic();
 applyQuality();syncSettingsUI();refreshMoney();refreshTransUI();
-if(!S.whatsNew20)$('whatsNew').classList.add('on');
+if(!S.whatsNew21)$('whatsNew').classList.add('on');
+applyWheelVisibility();
 applyMusicVolume();refreshMusicUI();
 setWeather(S.settings.weather==='auto'?'sunny':S.settings.weather);
 player.lights=(weather.current!=='sunny');
@@ -1724,8 +1783,16 @@ const params=new URLSearchParams(location.search);
 if(params.get('weather')){S.settings.weather=params.get('weather');setWeather(params.get('weather'));}
 if(params.get('screen')==='garage'){garageIdx=1;showScreen('scrGarage');}
 if(params.get('screen')==='drive'){startDrive(params.get('mode')||'route');
+ if(params.get('stop')){const si=clamp(+params.get('stop'),0,STOPS.length-1);
+  spawnPlayerAtStop(si);player.routeNext=(si+1)%STOPS.length;updateRouteHud();
+  camPos.set(player.x-Math.sin(player.yaw)*15,6.4,player.z-Math.cos(player.yaw)*15);
+  camera.position.copy(camPos);
+  camLook.set(player.x+Math.sin(player.yaw)*9,2.2,player.z+Math.cos(player.yaw)*9);
+  camera.lookAt(camLook);syncPlayerMesh(0);}
  if(params.get('cam')){camMode=+params.get('cam');applyCockpitVisibility();}
- if(params.get('speed'))player.speed=+params.get('speed');}
+ if(params.get('speed'))player.speed=+params.get('speed');
+ if(params.get('wheel')){input.wheelActive=true;setWheelSteer(clamp(+params.get('wheel'),-1,1));}
+ if(params.get('doors'))toggleDoors();}
 if(params.get('screen')==='single')showScreen('scrSingle');
 window.__errors=[];addEventListener('error',e=>window.__errors.push(String(e.message)));
 window.__game={player:player,traffic:traffic,S:S,startDrive:startDrive,input:input,
@@ -1733,7 +1800,8 @@ window.__game={player:player,traffic:traffic,S:S,startDrive:startDrive,input:inp
  boarding:()=>boarding,showScreen:showScreen,shiftUp:shiftUp,shiftDown:shiftDown,
  toggleTransmission:toggleTransmission,setTransmission:setTransmission,
  GEAR_RATIOS:GEAR_RATIOS,gearLabel:gearLabel,updateDriving:updateDriving,
- updateBoarding:updateBoarding,sfx:sfx,isDriving:isDriving,version:'2.0',
+ updateBoarding:updateBoarding,sfx:sfx,isDriving:isDriving,version:'2.1',
+ setWheelSteer:setWheelSteer,lastBoardingStats:()=>lastBoardingStats,stopObjs:stopObjs,
  musicAudio:musicAudio,toggleMusic:toggleMusic,playMusic:playMusic,pauseMusic:pauseMusic};
 
 /* Automated self-test: ?test=1 writes JSON results into the page */
@@ -1746,6 +1814,7 @@ window.__game.test=function(){
   toggleDoors();out.doorsOpen=player.doorsOpen;
   for(let i=0;i<60&&boarding;i++)updateBoarding(.5);
   out.paxAfterBoarding=player.pax.length;
+  out.boardingGroup=lastBoardingStats;
   out.fareEarned=S.money-money0;
   toggleDoors();out.doorsClosed=!player.doorsOpen;
   input.gas=true;
@@ -1816,11 +1885,40 @@ window.__game.test=function(){
   input.gas=input.brake=input.handbrake=false;
   ['rain','fog','night','sunny'].forEach(w=>setWeather(w));
   out.weather=weather.current;
-  // teleport to Airport stop, serve it, route should advance to Farmgate
-  spawnPlayerAtStop(1);player.speed=0;player.routeNext=1;
+  /* --- Update 2.1: Khilkhet stop + steering wheel --- */
+  out.stopNames=STOPS.map(s=>s.name);
+  out.khilkhetIndex=STOPS.findIndex(s=>s.name==='Khilkhet');
+  out.fareAirportToKhilkhet=fareFor(1,out.khilkhetIndex);
+  out.fareKhilkhetToFarmgate=fareFor(out.khilkhetIndex,out.khilkhetIndex+1);
+  // steering wheel input actually steers (right = negative steer, left = positive)
+  spawnPlayerAtStop(0);player.speed=5;player.doorsOpen=false;setTransmission(true,true);
+  input.wheelActive=true;setWheelSteer(1);
+  for(let i=0;i<30;i++){player.speed=5;updateDriving(1/30);}
+  out.wheelRightSteer=+player.steer.toFixed(3);
+  setWheelSteer(-1);
+  for(let i=0;i<30;i++){player.speed=5;updateDriving(1/30);}
+  out.wheelLeftSteer=+player.steer.toFixed(3);
+  input.wheelActive=false; // release: wheel auto-centers
+  for(let i=0;i<60;i++){player.speed=5;updateDriving(1/30);}
+  out.wheelAutoCenterSteer=+player.steer.toFixed(3);
+  out.wheelWorks=out.wheelRightSteer<-.1&&out.wheelLeftSteer>.1&&Math.abs(out.wheelAutoCenterSteer)<.05;
+  player.speed=0;
+  // teleport to Airport stop, serve it, route should advance to Khilkhet
+  spawnPlayerAtStop(1);player.speed=0;player.routeNext=1;player.mode='route';
   toggleDoors();
   for(let i=0;i<80&&boarding;i++)updateBoarding(.5);
   out.routeNextAfterAirport=STOPS[player.routeNext].name;
+  out.airportBoardingGroup=lastBoardingStats;
+  toggleDoors();
+  // serve Khilkhet itself: real stop with queue, boarding and fares
+  spawnPlayerAtStop(out.khilkhetIndex);player.speed=0;player.routeNext=out.khilkhetIndex;
+  const khilMoney0=S.money;
+  toggleDoors();
+  out.khilkhetBoardingStarted=!!boarding;
+  for(let i=0;i<80&&boarding;i++)updateBoarding(.5);
+  out.khilkhetBoardingGroup=lastBoardingStats;
+  out.khilkhetFareEarned=S.money-khilMoney0;
+  out.routeNextAfterKhilkhet=STOPS[player.routeNext].name;
   toggleDoors();
   out.missions=MISSIONS.length;out.buses=BUSES.map(b=>b.name);
   out.saveMoney=S.money;out.level=S.level;
