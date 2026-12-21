@@ -22,7 +22,6 @@ jobs:
           set -e
           unzip -o repo-contents.zip
           rm repo-contents.zip .github/workflows/unpack.yml
-          ls -R | head -100
 
       - name: Validate contents
         run: |
