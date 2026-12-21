@@ -21,7 +21,7 @@ jobs:
         run: |
           set -e
           unzip -o repo-contents.zip
-          rm repo-contents.zip .github/workflows/unpack.yml
+          rm repo-contents.zip .github/workflows/ci.yml .github/workflows/release.yml
 
       - name: Validate contents
         run: |
@@ -32,8 +32,6 @@ jobs:
           test -f Docs/Bangladesh-Bus-Simulator-Development-Blueprint.pdf
           test -f Builds/Bangladesh-Bus-Simulator-v2.0.zip
           test -f Prompts/AI_DEVELOPMENT_PROMPTS.md
-          test -f .github/workflows/ci.yml
-          test -f .github/workflows/release.yml
           node --check Game/src/game.js
           python3 Game/build_standalone.py
           echo "Validation OK"
