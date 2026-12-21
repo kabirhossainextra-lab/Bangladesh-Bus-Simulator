@@ -3,24 +3,26 @@
 A bus-driving simulator inspired by Dhaka, Bangladesh — drive city routes,
 pick up passengers, earn fares, upgrade your bus and build your career.
 
-**Current release: Update 2.0** — playable on Android and in any modern
+**Current release: Update 2.1** — playable on Android and in any modern
 browser, fully offline, landscape, fictional bus branding only.
 
 ## What's in this repository
 
 | Folder | Contents |
 | --- | --- |
-| [`Unity/`](Unity/) | Unity C# prototype scripts (Unity 2022.3 LTS, URP): bus controller, gearbox, doors, camera rig, dashboard UI, audio and input |
+| [`Unity/`](Unity/) | Unity C# prototype scripts (Unity 2022.3 LTS, URP): bus controller, gearbox, doors, camera rig, dashboard UI, audio, input, touch controls, WheelCollider controller and passenger system |
 | [`Game/`](Game/) | The playable game development files — Three.js game source plus the Android WebView wrapper and build scripts |
 | [`Docs/`](Docs/) | PDF documentation (development blueprint) and development notes |
 | [`Prompts/`](Prompts/) | AI development prompts used to design and build the game |
 | [`Builds/`](Builds/) | Ready-to-play ZIP builds (Android APK + standalone HTML) |
 | [`.github/workflows/`](.github/workflows/) | GitHub Actions automation: CI validation, ZIP packaging and tagged releases |
 
-## Game features (Update 2.0)
+## Game features (Update 2.1)
 
-- **Dhaka-inspired ring-road district** — Uttara → Airport → Farmgate →
-  Gulistan → Mirpur route with Bangla signs, flyover, footbridge, airport
+- **Touch steering wheel** — drag/rotate to steer (±135°, auto-centers on
+  release, sensitivity setting applies); ◀ ▶ buttons and keyboard still work
+- **Dhaka-inspired ring-road district** — Uttara → Airport → Khilkhet →
+  Farmgate → Gulistan → Mirpur route with Bangla signs, flyover, footbridge, airport
   terminal, depot and filling station
 - **4 buses** — City Local, Green City Coach, Dhaka Metro Double-Decker and
   the unlockable Night Sleeper, with paint colours, upgrades, repair and refuel
@@ -28,7 +30,8 @@ browser, fully offline, landscape, fictional bus branding only.
   RPM dashboard, engine audio that follows RPM, doors blocked while moving
 - **Traffic AI** — cars, CNG auto-rickshaws, cycle rickshaws, motorcycles,
   trucks and other buses in left-hand traffic
-- **Passengers & career** — boarding/alighting, per-passenger fares, money
+- **Passengers & career** — visible queue that shuffles forward, passengers
+  walk to/from the door, group fare popup, per-passenger fares, money
   (৳), XP/levels/ranks, 7 missions, local save
 - **Weather** — Sunny / Rain / Fog / Night / Auto cycle, headlights, wipers
 - **Cameras** — chase, cockpit, front and top; touch controls + PC keyboard
@@ -84,15 +87,15 @@ were ported into the playable game in `Game/`.
 - The playable game is stylised low-poly 3D (Three.js), not photorealistic
   Unity — chosen so one build runs offline on Android and PC.
 - The map is one Dhaka-inspired district loop, not the full city.
-- Multiplayer is planned for a future update and is **not** faked in 2.0.
+- Multiplayer is planned for a future update and is **not** faked in 2.1.
 - No real bus company names or logos are used.
 
 ## Roadmap
 
-1. Android touch steering wheel UI and improved controls
-2. Larger Dhaka map (Uttara → Airport Road → Khilkhet and beyond)
-3. More buses, routes, missions and garage customisation
-4. Unity production build with WheelCollider suspension
+1. Larger Dhaka map (Uttara → Airport Road → Khilkhet → Farmgate and beyond)
+2. More buses, routes, missions and garage customisation
+3. Unity production build using the WheelCollider/touch/passenger scripts
+4. Traffic AI and Android performance profiling
 5. Real multiplayer with a game server
 
 ## License

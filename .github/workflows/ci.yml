@@ -25,6 +25,9 @@ jobs:
             Unity/Assets/BangladeshBusSimulator/Scripts/BusDashboardUI.cs \
             Unity/Assets/BangladeshBusSimulator/Scripts/BusAudioController.cs \
             Unity/Assets/BangladeshBusSimulator/Scripts/BusInput.cs \
+            Unity/Assets/BangladeshBusSimulator/Scripts/BusTouchControls.cs \
+            Unity/Assets/BangladeshBusSimulator/Scripts/BusWheelController.cs \
+            Unity/Assets/BangladeshBusSimulator/Scripts/BusPassengerSystem.cs \
             Game/src/game.js \
             Game/src/index.template.html \
             Game/build_standalone.py \
