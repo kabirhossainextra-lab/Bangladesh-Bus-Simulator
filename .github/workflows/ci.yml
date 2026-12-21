@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  validate-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate repository structure
+        run: |
+          set -e
+          for path in \
+            README.md \
+            Unity/Assets/BangladeshBusSimulator/Scripts/BusController.cs \
+            Unity/Assets/BangladeshBusSimulator/Scripts/BusGearbox.cs \
+            Unity/Assets/BangladeshBusSimulator/Scripts/BusDoorController.cs \
+            Unity/Assets/BangladeshBusSimulator/Scripts/BusCameraRig.cs \
+            Unity/Assets/BangladeshBusSimulator/Scripts/BusDashboardUI.cs \
+            Unity/Assets/BangladeshBusSimulator/Scripts/BusAudioController.cs \
+            Unity/Assets/BangladeshBusSimulator/Scripts/BusInput.cs \
+            Game/src/game.js \
+            Game/src/index.template.html \
+            Game/build_standalone.py \
+            Docs/DEVELOPMENT.md \
+            Prompts/AI_DEVELOPMENT_PROMPTS.md \
+            Builds/README.md
+          do
+            test -f "$path" || { echo "Missing: $path"; exit 1; }
+          done
+          echo "Repository structure OK"
+
+      - name: Check for committed secrets
+        run: |
+          if git ls-files | grep -E '\.(keystore|jks)$|(^|/)\.env$'; then
+            echo "Secret file committed — failing."
+            exit 1
+          fi
+          echo "No keystores or env files committed."
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Syntax-check game JavaScript
+        run: node --check Game/src/game.js
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build standalone HTML
+        run: python3 Game/build_standalone.py
+
+      - name: Package ZIP build
+        run: |
+          mkdir -p dist/Bangladesh-Bus-Simulator
+          cp Game/BangladeshBusSimulator.html dist/Bangladesh-Bus-Simulator/
+          cp README.md dist/Bangladesh-Bus-Simulator/
+          cp -r Docs Prompts dist/Bangladesh-Bus-Simulator/
+          cd dist && zip -r Bangladesh-Bus-Simulator-web.zip Bangladesh-Bus-Simulator
+
+      - name: Upload ZIP build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bangladesh-Bus-Simulator-web
+          path: dist/Bangladesh-Bus-Simulator-web.zip
