@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Bangladesh Bus Simulator — Update 2.0</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#06121f;font-family:'Segoe UI',system-ui,Roboto,Arial,sans-serif;color:#fff}
+#game{position:fixed;inset:0}canvas{display:block}
+.screen{position:fixed;inset:0;display:none;z-index:20}
+.screen.on{display:block}
+.panel{background:linear-gradient(160deg,rgba(6,24,40,.92),rgba(4,38,34,.90));border:1px solid rgba(120,220,190,.35);border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.55);backdrop-filter:blur(6px)}
+.btn{display:flex;align-items:center;gap:10px;width:100%;padding:11px 16px;margin:6px 0;border:1px solid rgba(255,255,255,.18);border-radius:10px;background:linear-gradient(90deg,rgba(10,60,80,.85),rgba(8,40,60,.65));color:#fff;font-size:16px;font-weight:600;cursor:pointer;text-align:left;transition:.15s}
+.btn:hover,.btn:active{background:linear-gradient(90deg,#0a7a4d,#0a5a7a);transform:translateX(3px)}
+.btn.primary{background:linear-gradient(90deg,#00a651,#0077b6);font-size:18px}
+.btn.warn{background:linear-gradient(90deg,#8a3b12,#6d1f1f)}
+.btn.small{width:auto;display:inline-flex;padding:8px 14px;font-size:14px;margin:4px}
+.btn:disabled{opacity:.45;cursor:default;transform:none}
+h1.title{margin:0;font-size:clamp(30px,6.2vw,64px);line-height:.98;font-weight:900;letter-spacing:1px;text-shadow:0 4px 0 rgba(0,0,0,.35),0 10px 30px rgba(0,0,0,.6)}
+h1.title .bd{color:#fff}h1.title .bus{color:#ffd23f}
+.tagline{font-size:clamp(13px,2vw,20px);font-weight:700;color:#c9f5df;text-shadow:0 2px 8px #000;margin-top:6px}
+.flag{display:inline-block;width:54px;height:32px;border-radius:4px;background:#006a4e;position:relative;vertical-align:middle;margin-right:12px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+.flag:after{content:'';position:absolute;left:16px;top:6px;width:20px;height:20px;border-radius:50%;background:#f42a41}
+#menuTop{position:absolute;top:0;left:0;right:0;padding:18px 26px;display:flex;justify-content:space-between;align-items:flex-start;background:linear-gradient(180deg,rgba(3,16,28,.75),transparent);pointer-events:none}
+.chipbar{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.chip{background:rgba(4,20,34,.85);border:1px solid rgba(255,255,255,.25);border-radius:20px;padding:6px 14px;font-weight:700;font-size:14px}
+.chip b{color:#ffd23f}
+#menuBtns{position:absolute;right:26px;top:50%;transform:translateY(-42%);width:min(300px,42vw);padding:16px}
+#menuBtns .btn .ic{width:24px;text-align:center}
+#menuFoot{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-around;padding:10px 8px;background:linear-gradient(0deg,rgba(3,14,24,.92),rgba(3,14,24,.55) 75%,transparent);font-size:12px;font-weight:700;text-align:center}
+#menuFoot div{flex:1}#menuFoot .fi{font-size:20px;display:block}
+.sheet{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(860px,94vw);max-height:92vh;overflow:auto;padding:22px 26px}
+.sheet h2{margin:0 0 4px;font-size:28px}.sheet .sub{color:#bfe9d6;margin-bottom:14px}
+.closeX{position:absolute;right:14px;top:12px;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font-size:18px;cursor:pointer}
+.statbar{display:flex;align-items:center;gap:10px;margin:5px 0;font-size:13px;font-weight:600}
+.statbar .lab{width:110px}.statbar .track{flex:1;height:10px;background:rgba(255,255,255,.15);border-radius:6px;overflow:hidden}
+.statbar .fill{height:100%;background:linear-gradient(90deg,#00c2ff,#00e676);border-radius:6px}
+.swatch{width:38px;height:38px;border-radius:50%;border:3px solid rgba(255,255,255,.4);cursor:pointer;display:inline-block;margin:4px}
+.swatch.sel{border-color:#ffd23f;transform:scale(1.15)}
+.row{display:flex;gap:14px;flex-wrap:wrap}.col{flex:1;min-width:240px}
+.card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:14px;margin:8px 0}
+select,input[type=range]{width:100%;padding:9px;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:#0a2a3f;color:#fff;font-size:15px}
+label.set{display:block;margin:12px 0 4px;font-weight:700}
+.toggle{display:flex;justify-content:space-between;align-items:center;margin:12px 0;font-weight:700}
+.tgl{width:58px;height:30px;border-radius:16px;background:#345;position:relative;cursor:pointer;border:1px solid rgba(255,255,255,.3)}
+.tgl:after{content:'';position:absolute;top:3px;left:4px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.15s}
+.tgl.on{background:#00a651}.tgl.on:after{left:30px}
+.mission{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;background:rgba(255,255,255,.05);border-radius:10px;margin:6px 0;font-size:14px}
+.mission .done{color:#2eff8f;font-weight:800}
+/* HUD */
+#hud{position:fixed;inset:0;z-index:15;display:none;pointer-events:none}
+#hud.on{display:block}
+#hud .clickable{pointer-events:auto}
+#topbar{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+#routeBox{background:rgba(4,22,36,.82);border:1px solid rgba(120,220,190,.4);border-radius:12px;padding:8px 14px;font-size:14px;max-width:46vw}
+#routeBox b{color:#ffd23f;font-size:16px}
+#navArrow{display:inline-block;font-size:20px;color:#2eff8f;transition:transform .1s linear}
+.hudBtn{pointer-events:auto;width:52px;height:52px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(4,22,36,.78);color:#fff;font-size:21px;cursor:pointer;margin:3px}
+.hudBtn:active{background:#0a7a4d}.hudBtn.active{background:#b8860b}
+#minimapWrap{position:absolute;left:12px;top:86px;background:rgba(4,22,36,.75);border:1px solid rgba(120,220,190,.4);border-radius:12px;padding:5px}
+#minimap{display:block;border-radius:8px}
+#gaugeWrap{position:absolute;right:14px;bottom:118px;text-align:center}
+#speedNum{font-size:34px;font-weight:900;text-shadow:0 2px 8px #000;line-height:1}
+#speedNum small{font-size:13px;color:#cfe}
+#gearBox{display:inline-block;background:rgba(4,22,36,.85);border:1px solid #ffd23f;color:#ffd23f;border-radius:8px;padding:2px 12px;font-weight:900;font-size:18px;margin-top:4px}
+.bars{width:170px;margin:6px auto 0;text-align:left;font-size:11px;font-weight:700}
+.bars .track{height:8px;background:rgba(255,255,255,.2);border-radius:5px;overflow:hidden;margin:2px 0 5px}
+.bars .fill{height:100%}
+#fuelFill{background:linear-gradient(90deg,#ff9800,#ffd23f)}#dmgFill{background:linear-gradient(90deg,#00e676,#69f0ae)}
+#rpmFill{background:linear-gradient(90deg,#00c2ff,#ff5252)}
+#touchL{position:absolute;left:14px;bottom:16px;display:flex;gap:12px;pointer-events:auto}
+#touchR{position:absolute;right:14px;bottom:16px;display:flex;gap:12px;align-items:flex-end;pointer-events:auto}
+.pedal{width:78px;height:96px;border-radius:16px;border:2px solid rgba(255,255,255,.4);color:#fff;font-weight:900;font-size:14px;cursor:pointer;opacity:.92}
+#btnGas{background:linear-gradient(180deg,#00c853,#007a3d)}#btnBrake{background:linear-gradient(180deg,#e53935,#8e1414)}
+.steerBtn{width:84px;height:84px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(6,40,60,.8);color:#fff;font-size:34px;cursor:pointer}
+.pedal:active,.steerBtn:active{filter:brightness(1.5);transform:scale(.96)}
+#sideBtns{position:absolute;right:12px;top:86px;display:flex;flex-direction:column}
+#toast{position:absolute;left:50%;top:16%;transform:translateX(-50%);background:rgba(4,30,24,.92);border:1px solid #2eff8f;color:#eafff2;padding:12px 22px;border-radius:14px;font-size:17px;font-weight:700;text-align:center;display:none;max-width:88vw;z-index:30;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#prompt{position:absolute;left:50%;bottom:24%;transform:translateX(-50%);background:rgba(20,16,2,.9);border:1px solid #ffd23f;color:#fff6d5;padding:10px 20px;border-radius:12px;font-size:16px;font-weight:700;display:none;text-align:center;z-index:16}
+#gearBtns{position:fixed;left:14px;bottom:112px;display:flex;gap:6px;pointer-events:auto;z-index:16}
+.gearBtn{min-width:52px;height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.4);background:rgba(4,22,36,.85);color:#fff;font-weight:900;font-size:15px;cursor:pointer;padding:0 10px}
+.gearBtn:active{background:#0a7a4d}.gearBtn:disabled{opacity:.35}
+#btnTrans{color:#2eff8f;border-color:#2eff8f;min-width:86px}
+#btnHandbrake{background:linear-gradient(180deg,#6d4c00,#4a3200);width:60px}
+#btnHandbrake.active{background:linear-gradient(180deg,#ffb300,#b8860b);color:#000}
+#whatsNew{position:absolute;left:26px;bottom:74px;width:min(440px,54vw);padding:16px 20px;z-index:25;display:none}
+#whatsNew.on{display:block}
+#whatsNew h3{margin:0 0 8px;color:#ffd23f;font-size:20px}
+#whatsNew ul{margin:0 0 12px;padding-left:20px;font-size:14px;line-height:1.55}
+.versionChip{background:linear-gradient(90deg,#00a651,#0077b6)!important;border-color:#2eff8f!important}
+@media (max-height:500px){#whatsNew{bottom:12px;padding:10px 14px}#whatsNew ul{font-size:12px;line-height:1.4;margin-bottom:6px}#whatsNew h3{font-size:16px;margin-bottom:4px}}
+#farePop{position:absolute;right:24%;top:30%;color:#2eff8f;font-size:26px;font-weight:900;text-shadow:0 2px 8px #000;opacity:0;z-index:16}
+#rotateWarn{position:fixed;inset:0;z-index:99;background:#06121f;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:20px;font-weight:700}
+@media (orientation:portrait){#rotateWarn{display:flex}}
+@media (max-height:780px){#menuBtns .btn{padding:7px 12px;font-size:14px;margin:4px 0}#menuFoot{font-size:10px;padding:6px}#menuFoot .fi{font-size:15px}}
+@media (max-height:500px){#minimap{width:118px;height:90px}#minimapWrap{top:72px}
+#sideBtns{top:72px}#sideBtns .hudBtn{width:44px;height:44px;font-size:18px}
+#gearBtns{bottom:104px}.gearBtn{height:40px;min-width:48px}#btnTrans{min-width:80px}
+#gaugeWrap{bottom:112px}.bars{width:140px}#speedNum{font-size:28px}
+#menuBtns{top:54%}#menuBtns .btn{padding:7px 12px;font-size:14px;margin:4px 0}#menuFoot{display:none}.sheet{max-height:96vh}}
+</style></head><body>
+<div id="game"></div>
+<div id="rotateWarn"><div>📱↔️<br><br>Please rotate your phone to <b>landscape</b><br>দয়া করে ফোনটি আড়াআড়ি (landscape) ধরুন</div></div>
+
+<!-- MAIN MENU -->
+<div class="screen on" id="scrMenu">
+  <div id="menuTop">
+    <div><div><span class="flag"></span></div>
+      <h1 class="title"><span class="bd">BANGLADESH</span><br><span class="bus">BUS SIMULATOR</span></h1>
+      <div class="tagline">Drive • Explore • Experience Dhaka</div></div>
+    <div class="chipbar">
+      <span class="chip">💰 <b id="menuMoney">৳0</b></span>
+      <span class="chip">⭐ Lv <b id="menuLevel">1</b></span>
+      <span class="chip">🚌 <b id="menuBus">City Local</b></span>
+      <span class="chip versionChip">✨ UPDATE <b>2.0</b></span>
+      <button class="chip" id="btnMusicMenu" style="cursor:pointer;color:#fff;font-family:inherit">🎵 বাস ড্রাইভার ভাই ▶</button>
+    </div>
+  </div>
+  <div id="menuBtns" class="panel">
+    <button class="btn primary" id="btnContinue"><span class="ic">▶</span>Continue</button>
+    <button class="btn" id="btnNewGame"><span class="ic">🆕</span>New Game</button>
+    <button class="btn" id="btnSingle"><span class="ic">👤</span>Single Player</button>
+    <button class="btn" id="btnGarage"><span class="ic">🚌</span>Garage / Buses</button>
+    <button class="btn" id="btnMap"><span class="ic">🗺️</span>Map</button>
+    <button class="btn" id="btnMissions"><span class="ic">🎯</span>Missions</button>
+    <button class="btn" id="btnMulti"><span class="ic">👥</span>Multiplayer</button>
+    <button class="btn" id="btnSettings"><span class="ic">⚙️</span>Settings</button>
+    <button class="btn" id="btnProfile"><span class="ic">🪪</span>Profile</button>
+    <button class="btn warn" id="btnExit"><span class="ic">🚪</span>Exit</button>
+  </div>
+  <div id="whatsNew" class="panel">
+    <h3>✨ What's New in Update 2.0</h3>
+    <ul>
+      <li>⚙️ <b>5-gear gearbox</b> — AUTO / MANUAL (M key), shift with [ ] or − / + buttons, reverse gear R</li>
+      <li>🅿️ <b>Handbrake</b> (Space) with drift, stronger brakes, realistic grip &amp; downforce</li>
+      <li>🎛️ Dashboard: gear + AUTO/MANUAL, RPM rises per gear, engine sound follows RPM</li>
+      <li>🚪 Front + rear doors animate smoothly (E key) — blocked while moving</li>
+      <li>📷 Smoother chase camera</li>
+      <li>🎵 <b>বাস ড্রাইভার ভাই</b> গান — বাস চালানোর সময় বাজবে (🎵 বাটন)</li>
+    </ul>
+    <button class="btn primary small" id="btnWhatsNewOk">✔ Got it!</button>
+  </div>
+  <div id="menuFoot">
+    <div><span class="fi">🛞</span>Realistic Driving</div><div><span class="fi">🚌</span>Bangladeshi Buses</div>
+    <div><span class="fi">🛣️</span>Dhaka Open Roads</div><div><span class="fi">🚦</span>Traffic AI</div>
+    <div><span class="fi">🌦️</span>Dynamic Weather</div><div><span class="fi">📈</span>Career</div>
+    <div><span class="fi">🎟️</span>Passengers &amp; Fares</div>
+  </div>
+</div>
+
+<!-- SINGLE PLAYER -->
+<div class="screen" id="scrSingle"><div class="sheet panel"><button class="closeX" data-close>✕</button>
+  <h2>👤 Single Player</h2><div class="sub">Choose a mode, weather and start driving Dhaka's ring route.</div>
+  <div class="row">
+    <div class="col card"><h3>🎟️ Career Route</h3><p>Uttara → Airport → Farmgate → Gulistan → Mirpur → Uttara.<br>Stop at each marked stop, open the doors, collect fares.</p>
+      <button class="btn primary" id="btnStartRoute">▶ Start Route</button></div>
+    <div class="col card"><h3>🛣️ Free Drive</h3><p>Explore freely. You can still pick up passengers at any bus stop and earn fares.</p>
+      <button class="btn primary" id="btnStartFree">▶ Free Drive</button></div>
+  </div>
+  <label class="set">🌦️ Weather / Time</label>
+  <select id="selWeather"><option value="sunny">☀️ Sunny Day</option><option value="rain">🌧️ Rain</option>
+  <option value="fog">🌫️ Foggy</option><option value="night">🌙 Night</option><option value="auto">🔄 Auto Cycle</option></select>
+  <label class="set">🚗 Traffic Density</label>
+  <select id="selTraffic"><option value="0">Low</option><option value="1" selected>Medium</option><option value="2">High (Dhaka jam!)</option></select>
+  <p style="color:#bfe9d6;font-size:13px">Controls — Touch: steering + pedals + gear −/+ + AUTO/MANUAL + handbrake. PC: W A S D / arrows, Space = handbrake, E/O = doors, M = AUTO/MANUAL, [ ] = shift gear, C = camera, H = horn, L = lights, P/Esc = pause.</p>
+</div></div>
+
+<!-- GARAGE -->
+<div class="screen" id="scrGarage">
+  <div class="sheet panel" style="width:min(560px,62vw);left:auto;right:16px;transform:translateY(-50%);max-height:96vh">
+  <button class="closeX" data-close>✕</button>
+  <h2>🚌 Garage — Bus Selection</h2><div class="sub" id="garageSub">Pick your bus. Paint applies in game instantly.</div>
+  <div style="display:flex;align-items:center;gap:12px">
+    <button class="hudBtn" id="busPrev">◀</button>
+    <div style="flex:1"><div id="busName" style="font-size:24px;font-weight:900"></div>
+    <div id="busDesc" style="color:#bfe9d6;font-size:14px"></div></div>
+    <button class="hudBtn" id="busNext">▶</button>
+  </div>
+  <div id="busStats"></div>
+  <div style="margin-top:10px"><b>🎨 Paint:</b> <span id="paintRow"></span></div>
+  <div class="row" style="margin-top:12px">
+    <button class="btn primary col" id="btnSelectBus">✔ Select This Bus</button>
+    <button class="btn col" id="btnRepairGarage">🔧 Repair</button>
+    <button class="btn col" id="btnFuelGarage">⛽ Refuel</button>
+  </div>
+  <div id="upgradeRow" class="row"></div>
+  </div>
+</div>
+
+<!-- MAP -->
+<div class="screen" id="scrMap"><div class="sheet panel"><button class="closeX" data-close>✕</button>
+  <h2>🗺️ Dhaka Ring Map</h2><div class="sub">Dhaka-inspired district loop (not an exact replica). Route: Uttara → Airport → Farmgate → Gulistan → Mirpur.</div>
+  <canvas id="bigMap" width="760" height="440" style="width:100%;border-radius:12px;background:#0b2e22"></canvas>
+</div></div>
+
+<!-- MISSIONS -->
+<div class="screen" id="scrMissions"><div class="sheet panel"><button class="closeX" data-close>✕</button>
+  <h2>🎯 Missions &amp; Career</h2><div class="sub" id="missionSub"></div><div id="missionList"></div>
+</div></div>
+
+<!-- MULTIPLAYER -->
+<div class="screen" id="scrMulti"><div class="sheet panel"><button class="closeX" data-close>✕</button>
+  <h2>👥 Multiplayer</h2><div class="sub">Honest status — no fake lobby.</div>
+  <div class="card"><p><b>Online multiplayer is planned for a future update — it is not in Update 2.0.</b></p>
+  <p>Real online driving needs a game server (rooms, synced buses, anti-cheat money checks). Update 2.0 adds the 5-gear AUTO/MANUAL gearbox, handbrake and dashboard from the Unity prototype scripts. A fake "online" lobby would be dishonest, so it is not included.</p>
+  <p>Planned for a future update: 2–8 player private rooms, route convoys and shared terminals.</p></div>
+  <button class="btn primary" data-close>✔ Got it — back to menu</button>
+</div></div>
+
+<!-- SETTINGS -->
+<div class="screen" id="scrSettings"><div class="sheet panel"><button class="closeX" data-close>✕</button>
+  <h2>⚙️ Settings</h2><div class="sub">All settings apply immediately and are saved.</div>
+  <label class="set">🎨 Graphics Quality</label>
+  <select id="setQuality"><option value="0">Low (fast)</option><option value="1" selected>Medium</option><option value="2">High (shadows)</option></select>
+  <label class="set">🚗 Traffic Density</label>
+  <select id="setTraffic"><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option></select>
+  <label class="set">🌦️ Weather</label>
+  <select id="setWeather"><option value="sunny">☀️ Sunny</option><option value="rain">🌧️ Rain</option><option value="fog">🌫️ Foggy</option><option value="night">🌙 Night</option><option value="auto">🔄 Auto Cycle</option></select>
+  <label class="set">⚙️ Transmission (M key in game)</label>
+  <select id="setTrans"><option value="auto">Automatic (5 gears)</option><option value="manual">Manual (shift with [ ] or −/+)</option></select>
+  <label class="set">🛞 Steering Sensitivity <span id="sensVal"></span></label>
+  <input type="range" id="setSens" min="50" max="180" value="100">
+  <div class="toggle">🔊 Sound <div class="tgl on" id="tglSound"></div></div>
+  <div class="toggle">🎵 City Ambience <div class="tgl on" id="tglAmb"></div></div>
+  <div class="toggle">🎶 Song: বাস ড্রাইভার ভাই <div class="tgl on" id="tglMusic"></div></div>
+  <label class="set">🎶 Music Volume <span id="musicVolVal"></span></label>
+  <input type="range" id="setMusicVol" min="0" max="100" value="55">
+  <div class="toggle">📳 Camera Shake <div class="tgl on" id="tglShake"></div></div>
+</div></div>
+
+<!-- PROFILE -->
+<div class="screen" id="scrProfile"><div class="sheet panel"><button class="closeX" data-close>✕</button>
+  <h2>🪪 Driver Profile</h2><div class="sub" id="profileSub"></div><div id="profileStats"></div>
+</div></div>
+
+<!-- CONFIRM / EXIT / PAUSE / RESULT generic -->
+<div class="screen" id="scrDialog"><div class="sheet panel" style="width:min(520px,94vw)">
+  <h2 id="dlgTitle"></h2><div class="sub" id="dlgBody"></div><div id="dlgBtns"></div>
+</div></div>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="topbar">
+    <div id="routeBox"><span id="navArrow">⬆</span> <b id="routeTitle">Free Drive</b><br><span id="routeSub">Explore Dhaka</span></div>
+    <div class="chipbar">
+      <span class="chip">💰 <b id="hudMoney">৳0</b></span>
+      <span class="chip">🧑‍🤝‍🧑 <b id="hudPax">0</b></span>
+      <span class="chip">⭐ <b id="hudLevel">Lv 1</b></span>
+      <button class="hudBtn clickable" id="btnMusicHud" title="Song: বাস ড্রাইভার ভাই">🎵</button>
+      <button class="hudBtn clickable" id="btnPause">⏸</button>
+    </div>
+  </div>
+  <div id="minimapWrap"><canvas id="minimap" width="168" height="128"></canvas></div>
+  <div id="sideBtns">
+    <button class="hudBtn" id="btnCam" title="Camera (C)">📷</button>
+    <button class="hudBtn" id="btnHorn" title="Horn (H)">📯</button>
+    <button class="hudBtn" id="btnLights" title="Lights (L)">💡</button>
+    <button class="hudBtn" id="btnDoors" title="Doors (E)">🚪</button>
+    <button class="hudBtn" id="btnWeather" title="Weather">🌦️</button>
+  </div>
+  <div id="gaugeWrap">
+    <div id="speedNum">0 <small>km/h</small></div><div id="gearBox">N <small>AUTO</small></div>
+    <div id="gearBtns"><button class="gearBtn" id="btnGearDown" title="Shift down ([)">−</button><button class="gearBtn" id="btnTrans" title="AUTO/MANUAL (M)">AUTO</button><button class="gearBtn" id="btnGearUp" title="Shift up (])">+</button></div>
+    <div class="bars">RPM <span id="rpmNum">650</span><div class="track"><div class="fill" id="rpmFill" style="width:12%"></div></div>
+    ⛽ Fuel<div class="track"><div class="fill" id="fuelFill" style="width:100%"></div></div>
+    🔧 Condition<div class="track"><div class="fill" id="dmgFill" style="width:100%"></div></div></div>
+  </div>
+  <div id="touchL"><button class="steerBtn" id="btnLeft">◀</button><button class="steerBtn" id="btnRight">▶</button></div>
+  <div id="touchR"><button class="pedal" id="btnHandbrake">🅿️<br>HAND</button><button class="pedal" id="btnBrake">🛑<br>BRAKE</button><button class="pedal" id="btnGas">▲<br>GAS</button></div>
+  <div id="prompt"></div><div id="farePop"></div>
+</div>
+<div id="toast"></div>
+
+<script>/*__THREE_JS__*/</script>
+<script>/*__GAME_JS__*/</script>
+</body></html>

@@ -1,0 +1,28 @@
+# Signing secrets — never commit
+*.keystore
+*.jks
+keystore.properties
+.env
+
+# Android build output
+Game/android/build/
+*.apk.idsig
+Game/android/app/src/main/assets/index.html
+Game/BangladeshBusSimulator.html
+
+# Unity generated folders
+Unity/Library/
+Unity/Temp/
+Unity/Obj/
+Unity/Build/
+Unity/Builds/
+Unity/Logs/
+Unity/UserSettings/
+*.csproj
+*.sln
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
