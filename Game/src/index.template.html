@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Bangladesh Bus Simulator — Update 2.1</title>
+<title>Bangladesh Bus Simulator — Update 2.2</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#06121f;font-family:'Segoe UI',system-ui,Roboto,Arial,sans-serif;color:#fff}
@@ -93,6 +93,47 @@ label.set{display:block;margin:12px 0 4px;font-weight:700}
 #whatsNew h3{margin:0 0 8px;color:#ffd23f;font-size:20px}
 #whatsNew ul{margin:0 0 12px;padding-left:20px;font-size:14px;line-height:1.55}
 .versionChip{background:linear-gradient(90deg,#00a651,#0077b6)!important;border-color:#2eff8f!important}
+/* --- Update 2.2 UI --- */
+#profileCard{position:absolute;left:26px;top:34%;width:min(300px,40vw);padding:12px 16px;display:flex;gap:12px;align-items:center}
+#profileCard .avatar{width:54px;height:54px;border-radius:12px;background:linear-gradient(160deg,#00a651,#0077b6);display:flex;align-items:center;justify-content:center;font-size:30px;flex:none;border:2px solid #ffd23f}
+#profileName{font-size:19px;font-weight:900;line-height:1.1}
+#profileRank{color:#c9f5df;font-size:13px;font-weight:700}
+#btnEditName{background:none;border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:8px;cursor:pointer;padding:2px 8px;font-size:13px}
+#btnDaily{position:absolute;left:26px;top:calc(34% + 96px);width:min(300px,40vw);padding:13px 16px;border:none;border-radius:14px;background:linear-gradient(90deg,#f9a825,#ef6c00);color:#241300;font-size:17px;font-weight:900;cursor:pointer;box-shadow:0 10px 26px rgba(0,0,0,.45);text-align:left}
+#btnDaily:disabled{filter:grayscale(.7);opacity:.75;cursor:default}
+#btnStartBig{position:absolute;right:26px;bottom:64px;width:min(300px,42vw);padding:17px;border:none;border-radius:16px;background:linear-gradient(90deg,#00c853,#00a651);color:#fff;font-size:26px;font-weight:900;letter-spacing:1px;cursor:pointer;box-shadow:0 14px 34px rgba(0,0,0,.5)}
+#btnStartBig:active{transform:scale(.97)}
+.routeCard{display:flex;gap:14px;align-items:stretch;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:12px;margin:10px 0}
+.routeCard .thumb{width:118px;flex:none;border-radius:10px;display:flex;align-items:flex-end;padding:8px;font-weight:900;font-size:13px;text-shadow:0 2px 6px #000;min-height:86px}
+.routeCard.locked{opacity:.62}
+.routeCard h3{margin:0 0 4px;font-size:19px}
+.routeCard .meta{color:#bfe9d6;font-size:13px;line-height:1.5}
+.routeCard .stars{color:#ffd23f;font-size:17px;letter-spacing:2px}
+#routeProgress{position:absolute;top:10px;left:46%;transform:translateX(-50%);width:min(360px,30vw);background:rgba(4,22,36,.82);border:1px solid rgba(120,220,190,.4);border-radius:14px;padding:7px 14px 9px;pointer-events:none}
+#routeProgress .rpLabels{display:flex;justify-content:space-between;font-size:11px;font-weight:800;color:#c9f5df}
+#rpTrack{position:relative;height:8px;background:rgba(255,255,255,.18);border-radius:5px;margin-top:4px}
+#rpFill{height:100%;width:0%;background:linear-gradient(90deg,#00e676,#ffd23f);border-radius:5px;transition:width .4s}
+#rpBus{position:absolute;top:-11px;left:0%;font-size:17px;transform:translateX(-50%);transition:left .4s}
+#topFuel{display:inline-flex;align-items:center;gap:6px}
+#topFuelTrack{width:64px;height:9px;background:rgba(255,255,255,.2);border-radius:5px;overflow:hidden;display:inline-block}
+#topFuelFill{height:100%;width:100%;background:linear-gradient(90deg,#ff9800,#ffd23f)}
+#hShifter{margin:6px auto 0;width:118px;background:rgba(4,22,36,.85);border:1px solid rgba(255,255,255,.35);border-radius:10px;padding:6px 8px;display:none}
+#hShifter.on{display:block}
+#hShifter .hrow{display:flex;justify-content:space-between}
+#hShifter .hcell{width:24px;height:24px;line-height:24px;text-align:center;border-radius:50%;font-weight:900;font-size:13px;color:#9fb6c4;border:1px solid rgba(255,255,255,.25)}
+#hShifter .hcell.cur{background:#ffd23f;color:#000;border-color:#fff}
+#hShifter .hgate{height:8px;margin:1px 12px;border-left:2px solid rgba(255,255,255,.35);border-right:2px solid rgba(255,255,255,.35);border-bottom:2px solid rgba(255,255,255,.35)}
+@media (max-height:500px){#routeProgress{width:min(340px,34vw);padding:5px 10px 7px}}
+#dnrBtns{position:absolute;right:12px;top:44%;display:flex;flex-direction:column;gap:6px;pointer-events:auto}
+.dnrBtn{width:48px;height:48px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(4,22,36,.82);color:#fff;font-size:18px;font-weight:900;cursor:pointer}
+.dnrBtn.active{background:#00a651;border-color:#2eff8f}
+#dnrBtns .dnrBtn[data-dnr="R"].active{background:#c62828;border-color:#ff8a80}
+#hazardRow{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;pointer-events:auto}
+.hazBtn{width:52px;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.4);background:rgba(4,22,36,.82);color:#fff;font-size:19px;font-weight:900;cursor:pointer}
+.hazBtn.active{background:#b8860b;border-color:#ffd23f}
+.pedal{background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 5px,transparent 5px 13px)}
+#dirtFill{background:linear-gradient(90deg,#8d6e63,#5d4037)}
+@media (max-height:500px){#profileCard{top:30%;padding:8px 12px}#profileCard .avatar{width:42px;height:42px;font-size:23px}#btnDaily{top:calc(30% + 72px);padding:9px 12px;font-size:14px}#btnStartBig{bottom:14px;padding:12px;font-size:21px}#dnrBtns{top:40%}.dnrBtn{width:42px;height:42px}#hazardRow{bottom:8px}.hazBtn{width:46px;height:38px}}
 @media (max-height:500px){#whatsNew{bottom:12px;padding:10px 14px}#whatsNew ul{font-size:12px;line-height:1.4;margin-bottom:6px}#whatsNew h3{font-size:16px;margin-bottom:4px}}
 #farePop{position:absolute;right:24%;top:30%;color:#2eff8f;font-size:26px;font-weight:900;text-shadow:0 2px 8px #000;opacity:0;z-index:16}
 #rotateWarn{position:fixed;inset:0;z-index:99;background:#06121f;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:20px;font-weight:700}
@@ -117,10 +158,17 @@ label.set{display:block;margin:12px 0 4px;font-weight:700}
       <span class="chip">💰 <b id="menuMoney">৳0</b></span>
       <span class="chip">⭐ Lv <b id="menuLevel">1</b></span>
       <span class="chip">🚌 <b id="menuBus">City Local</b></span>
-      <span class="chip versionChip">✨ UPDATE <b>2.1</b></span>
+      <span class="chip versionChip">✨ UPDATE <b>2.2</b></span>
       <button class="chip" id="btnMusicMenu" style="cursor:pointer;color:#fff;font-family:inherit">🎵 বাস ড্রাইভার ভাই ▶</button>
     </div>
   </div>
+  <div id="profileCard" class="panel">
+    <div class="avatar">🧑‍✈️</div>
+    <div style="flex:1"><div id="profileName">Kabir</div>
+    <div id="profileRank">Beginner Driver • Lv 1</div></div>
+    <button id="btnEditName" title="Edit driver name">✏️</button>
+  </div>
+  <button id="btnDaily">🎁 DAILY REWARD</button>
   <div id="menuBtns" class="panel">
     <button class="btn primary" id="btnContinue"><span class="ic">▶</span>Continue</button>
     <button class="btn" id="btnNewGame"><span class="ic">🆕</span>New Game</button>
@@ -133,14 +181,16 @@ label.set{display:block;margin:12px 0 4px;font-weight:700}
     <button class="btn" id="btnProfile"><span class="ic">🪪</span>Profile</button>
     <button class="btn warn" id="btnExit"><span class="ic">🚪</span>Exit</button>
   </div>
+  <button id="btnStartBig">🚌 START ▶</button>
   <div id="whatsNew" class="panel">
-    <h3>✨ What's New in Update 2.1</h3>
+    <h3>✨ What's New in Update 2.2</h3>
     <ul>
-      <li>🛞 <b>Touch steering wheel</b> — drag/rotate the wheel to steer, it auto-centers when you let go (◀ ▶ buttons still work; toggle in Settings)</li>
-      <li>🚏 <b>New stop: Khilkhet খিলক্ষেত</b> — Airport → Khilkhet → Farmgate, with queue, passengers and fares</li>
-      <li>🧑‍🤝‍🧑 Passengers queue up, walk to the door, and the group fare total pops up (মোট ভাড়া)</li>
-      <li>⚙️ 5-gear AUTO/MANUAL gearbox, handbrake drift and RPM dashboard from Update 2.0</li>
-      <li>🎵 <b>বাস ড্রাইভার ভাই</b> গান — বাস চালানোর সময় বাজবে (🎵 বাটন)</li>
+      <li>🗺️ <b>Map expanded</b> — Kuril কুড়িল, Banani বনানী, Mohakhali মহাখালী stops with flyover &amp; terminal</li>
+      <li>🚌 <b>2 new buses</b> — City Mini Bus + Dhaka Nagar Double-Decker (garage showroom lineup)</li>
+      <li>🎟️ <b>Route selection</b> — 3 routes with stars &amp; level locks, parking missions, daily reward 🎁</li>
+      <li>⛽🔧🧼 Fuel station, repair garage &amp; bus washing (dirt builds up — wash it!)</li>
+      <li>🛞 Suspension body roll/pitch, better braking &amp; traffic lane-changing AI</li>
+      <li>🎵 <b>বাস ড্রাইভার ভাই</b> গান + AUTO/MANUAL gearbox + touch wheel — সব আগের মতোই আছে</li>
     </ul>
     <button class="btn primary small" id="btnWhatsNewOk">✔ Got it!</button>
   </div>
@@ -156,10 +206,12 @@ label.set{display:block;margin:12px 0 4px;font-weight:700}
 <div class="screen" id="scrSingle"><div class="sheet panel"><button class="closeX" data-close>✕</button>
   <h2>👤 Single Player</h2><div class="sub">Choose a mode, weather and start driving Dhaka's ring route.</div>
   <div class="row">
-    <div class="col card"><h3>🎟️ Career Route</h3><p>Uttara → Airport → Khilkhet → Farmgate → Gulistan → Mirpur → Uttara.<br>Stop at each marked stop, open the doors, collect fares.</p>
-      <button class="btn primary" id="btnStartRoute">▶ Start Route</button></div>
+    <div class="col card"><h3>🎟️ Career Routes</h3><p>Choose a route card — short city, airport express or the full Dhaka loop (Uttara → Airport → Khilkhet → Kuril → Banani → Mohakhali → Farmgate → Gulistan → Mirpur). Earn stars, unlock harder routes.</p>
+      <button class="btn primary" id="btnStartRoute">🗂️ Choose Route</button></div>
     <div class="col card"><h3>🛣️ Free Drive</h3><p>Explore freely. You can still pick up passengers at any bus stop and earn fares.</p>
       <button class="btn primary" id="btnStartFree">▶ Free Drive</button></div>
+    <div class="col card"><h3>🅿️ Parking Mission</h3><p>Drive to the marked bay at Uttara Depot and park inside it before the timer ends. Faster + cleaner = bigger reward.</p>
+      <button class="btn primary" id="btnStartParking">▶ Start Parking</button></div>
   </div>
   <label class="set">🌦️ Weather / Time</label>
   <select id="selWeather"><option value="sunny">☀️ Sunny Day</option><option value="rain">🌧️ Rain</option>
@@ -167,6 +219,11 @@ label.set{display:block;margin:12px 0 4px;font-weight:700}
   <label class="set">🚗 Traffic Density</label>
   <select id="selTraffic"><option value="0">Low</option><option value="1" selected>Medium</option><option value="2">High (Dhaka jam!)</option></select>
   <p style="color:#bfe9d6;font-size:13px">Controls — Touch: drag the steering wheel (or ◀ ▶ buttons) + pedals + gear −/+ + AUTO/MANUAL + handbrake. PC: W A S D / arrows, Space = handbrake, E/O = doors, M = AUTO/MANUAL, [ ] = shift gear, C = camera, H = horn, L = lights, P/Esc = pause.</p>
+</div></div>
+
+<!-- ROUTE SELECT -->
+<div class="screen" id="scrRoutes"><div class="sheet panel"><button class="closeX" data-close>✕</button>
+  <h2>🎟️ Select Route — রুট বেছে নিন</h2><div class="sub" id="routeSelSub"></div><div id="routeList"></div>
 </div></div>
 
 <!-- GARAGE -->
@@ -193,7 +250,7 @@ label.set{display:block;margin:12px 0 4px;font-weight:700}
 
 <!-- MAP -->
 <div class="screen" id="scrMap"><div class="sheet panel"><button class="closeX" data-close>✕</button>
-  <h2>🗺️ Dhaka Ring Map</h2><div class="sub">Dhaka-inspired district loop (not an exact replica). Route: Uttara → Airport → Khilkhet → Farmgate → Gulistan → Mirpur.</div>
+  <h2>🗺️ Dhaka Ring Map</h2><div class="sub">Dhaka-inspired district loop (not an exact replica). Route: Uttara → Airport → Khilkhet → Kuril → Banani → Mohakhali → Farmgate → Gulistan → Mirpur. ⛽ fuel • 🔧 repair • 🧼 wash marked on the map.</div>
   <canvas id="bigMap" width="760" height="440" style="width:100%;border-radius:12px;background:#0b2e22"></canvas>
 </div></div>
 
@@ -205,8 +262,8 @@ label.set{display:block;margin:12px 0 4px;font-weight:700}
 <!-- MULTIPLAYER -->
 <div class="screen" id="scrMulti"><div class="sheet panel"><button class="closeX" data-close>✕</button>
   <h2>👥 Multiplayer</h2><div class="sub">Honest status — no fake lobby.</div>
-  <div class="card"><p><b>Online multiplayer is planned for a future update — it is not in Update 2.1.</b></p>
-  <p>Real online driving needs a game server (rooms, synced buses, anti-cheat money checks). Update 2.1 adds the touch steering wheel, the Khilkhet stop and passenger queue polish on top of the 2.0 gearbox/handbrake/dashboard. A fake "online" lobby would be dishonest, so it is not included.</p>
+  <div class="card"><p><b>Online multiplayer is planned for a future update — it is not in Update 2.2.</b></p>
+  <p>Real online driving needs a game server (rooms, synced buses, anti-cheat money checks). Update 2.2 expands the map (Kuril, Banani, Mohakhali), adds buses, route selection, services and parking missions on top of the 2.1 touch wheel/Khilkhet and 2.0 gearbox. A fake "online" lobby would be dishonest, so it is not included.</p>
   <p>Planned for a future update: 2–8 player private rooms, route convoys and shared terminals.</p></div>
   <button class="btn primary" data-close>✔ Got it — back to menu</button>
 </div></div>
@@ -231,6 +288,7 @@ label.set{display:block;margin:12px 0 4px;font-weight:700}
   <input type="range" id="setMusicVol" min="0" max="100" value="55">
   <div class="toggle">📳 Camera Shake <div class="tgl on" id="tglShake"></div></div>
   <div class="toggle">🛞 Touch Steering Wheel <div class="tgl on" id="tglWheel"></div></div>
+  <div class="toggle">💜 Neon Dashboard Accent <div class="tgl" id="tglNeon"></div></div>
 </div></div>
 
 <!-- PROFILE -->
@@ -247,7 +305,10 @@ label.set{display:block;margin:12px 0 4px;font-weight:700}
 <div id="hud">
   <div id="topbar">
     <div id="routeBox"><span id="navArrow">⬆</span> <b id="routeTitle">Free Drive</b><br><span id="routeSub">Explore Dhaka</span></div>
+    <div id="routeProgress"><div class="rpLabels"><span id="rpStart">📍 Uttara</span><span id="rpMid"></span><span id="rpEnd">🏁 Uttara</span></div>
+      <div id="rpTrack"><div id="rpFill"></div><div id="rpBus">🚌</div></div></div>
     <div class="chipbar">
+      <span class="chip" id="topFuel">⛽ <span id="topFuelTrack"><span id="topFuelFill" style="display:block"></span></span></span>
       <span class="chip">💰 <b id="hudMoney">৳0</b></span>
       <span class="chip">🧑‍🤝‍🧑 <b id="hudPax">0</b></span>
       <span class="chip">⭐ <b id="hudLevel">Lv 1</b></span>
@@ -262,13 +323,16 @@ label.set{display:block;margin:12px 0 4px;font-weight:700}
     <button class="hudBtn" id="btnLights" title="Lights (L)">💡</button>
     <button class="hudBtn" id="btnDoors" title="Doors (E)">🚪</button>
     <button class="hudBtn" id="btnWeather" title="Weather">🌦️</button>
+    <button class="hudBtn" id="btnService" title="Service: refuel / repair / wash (F)">🧰</button>
   </div>
   <div id="gaugeWrap">
     <div id="speedNum">0 <small>km/h</small></div><div id="gearBox">N <small>AUTO</small></div>
     <div id="gearBtns"><button class="gearBtn" id="btnGearDown" title="Shift down ([)">−</button><button class="gearBtn" id="btnTrans" title="AUTO/MANUAL (M)">AUTO</button><button class="gearBtn" id="btnGearUp" title="Shift up (])">+</button></div>
+    <div id="hShifter"><div class="hrow"><span class="hcell" data-gear="R">R</span><span class="hcell" data-gear="1">1</span><span class="hcell" data-gear="3">3</span><span class="hcell" data-gear="5">5</span></div><div class="hgate"></div><div class="hrow"><span class="hcell" data-gear="N">N</span><span class="hcell" data-gear="2">2</span><span class="hcell" data-gear="4">4</span><span class="hcell" data-gear="6">·</span></div></div>
     <div class="bars">RPM <span id="rpmNum">650</span><div class="track"><div class="fill" id="rpmFill" style="width:12%"></div></div>
     ⛽ Fuel<div class="track"><div class="fill" id="fuelFill" style="width:100%"></div></div>
-    🔧 Condition<div class="track"><div class="fill" id="dmgFill" style="width:100%"></div></div></div>
+    🔧 Condition<div class="track"><div class="fill" id="dmgFill" style="width:100%"></div></div>
+    🧼 Dirt<div class="track"><div class="fill" id="dirtFill" style="width:0%"></div></div></div>
   </div>
   <div id="wheelLabel">🛞 স্টিয়ারিং হুইল</div>
   <div id="touchL">
@@ -287,6 +351,16 @@ label.set{display:block;margin:12px 0 4px;font-weight:700}
       </svg>
     </div>
     <div id="steerBtnsCol"><button class="steerBtn" id="btnLeft">◀</button><button class="steerBtn" id="btnRight">▶</button></div>
+  </div>
+  <div id="dnrBtns">
+    <button class="dnrBtn active" data-dnr="D" title="Drive">D</button>
+    <button class="dnrBtn" data-dnr="N" title="Neutral">N</button>
+    <button class="dnrBtn" data-dnr="R" title="Reverse (stop first)">R</button>
+  </div>
+  <div id="hazardRow">
+    <button class="hazBtn" id="btnIndL" title="Left indicator">◀</button>
+    <button class="hazBtn" id="btnHazard" title="Hazard lights">⚠</button>
+    <button class="hazBtn" id="btnIndR" title="Right indicator">▶</button>
   </div>
   <div id="touchR"><button class="pedal" id="btnHandbrake">🅿️<br>HAND</button><button class="pedal" id="btnBrake">🛑<br>BRAKE</button><button class="pedal" id="btnGas">▲<br>GAS</button></div>
   <div id="prompt"></div><div id="farePop"></div>

@@ -1,5 +1,10 @@
 'use strict';
-/* Bangladesh Bus Simulator — Update 2.1 (Three.js).
+/* Bangladesh Bus Simulator — Update 2.2 (Three.js).
+   v2.2: Kuril/Banani/Mohakhali stops, 2 new buses + garage showroom,
+   route selection (3 routes, stars, level locks), parking missions,
+   fuel/repair/wash services + dirt, daily reward + profile card,
+   suspension roll/pitch, traffic lane changes, D/N/R + hazard/indicators,
+   cockpit arms + GPS phone mount, optional neon dash accent.
    v2.1: touch steering wheel UI, Khilkhet stop (Airport -> Khilkhet ->
    Farmgate), passenger queue + group fare popup polish.
    v2.0 ports the uploaded Unity prototype scripts (update-2.0-source/):
@@ -34,8 +39,14 @@ const BUSES=[
   color:0xd32f2f, accent:0xffffff, len:11, wid:2.6, hgt:4.5, decks:2, cap:80,
   topSpeed:22, accel:4.4, brake:8.5, handling:.55, fuelCap:160, stats:[48,55,60,95]},
  {id:'sleeper', name:'Night Sleeper Coach', desc:'Premium sleeper coach — unlock with your earnings.', price:40000,
-  color:0x283593, accent:0xffd23f, len:12.5, wid:2.6, hgt:3.8, decks:1, cap:36,
+  color:0x283593, accent:0xffd23f, len:12.5, wid:2.6, hgt:3.8, decks:1, cap:36, acPod:true,
   topSpeed:36, accel:7.0, brake:11, handling:.66, fuelCap:220, stats:[95,68,80,64]},
+ {id:'minibus', name:'City Mini Bus', desc:'Nimble mini bus — quick in traffic, small capacity, easy parking.', price:12000,
+  color:0xf9a825, accent:0x1565c0, livery:'flame', len:8.2, wid:2.35, hgt:2.9, decks:1, cap:28,
+  topSpeed:27, accel:6.0, brake:10.5, handling:.85, fuelCap:90, stats:[68,88,82,42]},
+ {id:'nagar', name:'Dhaka Nagar Double-Decker', desc:'Green city double-decker — huge capacity for the full loop.', price:60000,
+  color:0x0a7a4d, accent:0xffd23f, livery:'wave', len:11.4, wid:2.6, hgt:4.5, decks:2, cap:88, acPod:true,
+  topSpeed:24, accel:4.8, brake:9.2, handling:.58, fuelCap:190, stats:[55,58,66,98]},
 ];
 const PAINTS=[0x1e9e57,0xd32f2f,0x1565c0,0xf9a825,0x6a1b9a,0x00838f,0xef6c00,0x37474f,0xec407a,0xf5f5f5];
 const MISSIONS=[
@@ -46,24 +57,46 @@ const MISSIONS=[
  {id:'pax100', txt:'Transport 100 passengers', key:'paxTotal', goal:100, reward:8000},
  {id:'km25', txt:'Drive 25 km', key:'kmTotal', goal:25, reward:6000},
  {id:'park', txt:'Park at the depot (stop inside the depot zone)', key:'parked', goal:1, reward:1000},
+ {id:'park2', txt:'Complete a parking mission', key:'parkMissions', goal:1, reward:2000},
+ {id:'wash1', txt:'Wash your bus at the bus wash', key:'washes', goal:1, reward:800},
+ {id:'route3', txt:'Complete 3 routes', key:'routesDone', goal:3, reward:9000},
 ];
 function defaultSave(){return{money:20000,xp:0,level:1,bus:'local',owned:['local','coach','double'],
  paints:{},fuel:100,condition:100,upgrades:{engine:0,brake:0,tank:0},
- stats:{paxTotal:0,kmTotal:0,fareTotal:0,routesDone:0,parked:0,crashes:0,bestRating:0},
- missionsDone:[],whatsNew20:false,whatsNew21:false,settings:{quality:1,traffic:1,weather:'sunny',sens:100,sound:true,amb:true,shake:true,autoGear:true,musicOn:true,musicVol:55,wheel:true},
+ stats:{paxTotal:0,kmTotal:0,fareTotal:0,routesDone:0,parked:0,crashes:0,bestRating:0,parkMissions:0,washes:0},
+ missionsDone:[],whatsNew20:false,whatsNew21:false,whatsNew22:false,
+ driverName:'Kabir',lastDaily:'',routeStars:{},selectedRoute:'full',dirt:0,
+ settings:{quality:1,traffic:1,weather:'sunny',sens:100,sound:true,amb:true,shake:true,autoGear:true,musicOn:true,musicVol:55,wheel:true,neon:false},
  started:false};}
 let S=defaultSave();
 try{const raw=localStorage.getItem(SAVE_KEY);if(raw){const p=JSON.parse(raw);
  S=Object.assign(defaultSave(),p);S.settings=Object.assign(defaultSave().settings,p.settings||{});
- S.stats=Object.assign(defaultSave().stats,p.stats||{});}}catch(e){}
+ S.stats=Object.assign(defaultSave().stats,p.stats||{});
+ S.routeStars=Object.assign({},p.routeStars||{}); // 2.2 migration: new fields default
+ if(!S.driverName)S.driverName='Kabir';if(S.dirt===undefined)S.dirt=0;}}catch(e){}
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}}
 function busDef(id){return BUSES.find(b=>b.id===(id||S.bus))||BUSES[0];}
 function addMoney(n){S.money=Math.max(0,S.money+n);refreshMoney();}
 function addXP(n){S.xp+=n;const need=S.level*300;if(S.xp>=need){S.xp-=need;S.level++;
  toast('⭐ Level up! You are now Level '+S.level+' — bonus '+fmtTk(1000*S.level));addMoney(1000*S.level);sfx.chime();}refreshMoney();}
+function rankName(){return S.level>=8?'Transport Company Owner':S.level>=5?'Bus Owner':S.level>=3?'Professional Driver':'Beginner Driver';}
 function refreshMoney(){$('menuMoney').textContent=fmtTk(S.money);$('hudMoney').textContent=fmtTk(S.money);
  $('menuLevel').textContent=S.level;$('hudLevel').textContent='Lv '+S.level;
- $('menuBus').textContent=busDef().name.replace(' Bus','');}
+ $('menuBus').textContent=busDef().name.replace(' Bus','');
+ const pn=$('profileName');if(pn)pn.textContent=S.driverName||'Kabir';
+ const pr=$('profileRank');if(pr)pr.textContent=rankName()+' • Lv '+S.level+' • '+busDef().name;
+ refreshDailyBtn();}
+function todayStr(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
+function dailyRewardAmt(){return 1000+S.level*250;}
+function refreshDailyBtn(){const b=$('btnDaily');if(!b)return;
+ const claimed=S.lastDaily===todayStr();
+ b.disabled=claimed;
+ b.textContent=claimed?'🎁 DAILY REWARD — claimed ✔ (come back tomorrow)':'🎁 DAILY REWARD +'+fmtTk(dailyRewardAmt());}
+function claimDailyReward(){
+ if(S.lastDaily===todayStr()){toast('🎁 Daily reward already claimed today');return false;}
+ S.lastDaily=todayStr();addMoney(dailyRewardAmt());addXP(30);save();sfx.chime();
+ toast('🎁 Daily reward claimed: <b>+'+fmtTk(dailyRewardAmt())+'</b> — see you tomorrow!',3600);
+ refreshDailyBtn();return true;}
 let toastTimer=null;
 function toast(msg,ms){const t=$('toast');t.innerHTML=msg;t.style.display='block';
  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.display='none',ms||3200);}
@@ -196,13 +229,34 @@ function lanePos(s,offset){const p=loopPoint(s);return{x:p.x+p.ox*offset,z:p.z+p
 const STOPS=[
  {name:'Uttara', bn:'উত্তরা', s:40},
  {name:'Airport', bn:'বিমানবন্দর', s:STRAIGHT_X-30},
- {name:'Khilkhet', bn:'খিলক্ষেত', s:STRAIGHT_X+ARC+STRAIGHT_Z*0.10},
- {name:'Farmgate', bn:'ফার্মগেট', s:STRAIGHT_X+ARC+STRAIGHT_Z*0.45},
+ {name:'Khilkhet', bn:'খিলক্ষেত', s:STRAIGHT_X+ARC+STRAIGHT_Z*0.05},
+ {name:'Kuril', bn:'কুড়িল', s:STRAIGHT_X+ARC+STRAIGHT_Z*0.24},
+ {name:'Banani', bn:'বনানী', s:STRAIGHT_X+ARC+STRAIGHT_Z*0.44},
+ {name:'Mohakhali', bn:'মহাখালী', s:STRAIGHT_X+ARC+STRAIGHT_Z*0.64},
+ {name:'Farmgate', bn:'ফার্মগেট', s:STRAIGHT_X+ARC+STRAIGHT_Z*0.84},
  {name:'Gulistan', bn:'গুলিস্তান', s:STRAIGHT_X+ARC+STRAIGHT_Z+ARC+STRAIGHT_X*0.55},
  {name:'Mirpur', bn:'মিরপুর', s:STRAIGHT_X+ARC+STRAIGHT_Z+ARC+STRAIGHT_X+ARC+STRAIGHT_Z*0.5},
 ];
+/* Route selection (Update 2.2): stop indices into STOPS, level locks, stars saved per route */
+const ROUTES=[
+ {id:'city',name:'City Short — Uttara ⇌ Kuril',bn:'ছোট রুট',stops:[0,1,2,3],unlock:1,
+  difficulty:'Easy',time:'~3 min',grad:'linear-gradient(160deg,#00a651,#0a5a7a)',
+  desc:'Uttara → Airport → Khilkhet → Kuril. Short hops, quick fares — perfect for beginners.'},
+ {id:'express',name:'Airport Express — Uttara ⇌ Farmgate',bn:'এয়ারপোর্ট এক্সপ্রেস',stops:[0,1,3,4,5,6],unlock:2,
+  difficulty:'Medium',time:'~5 min',grad:'linear-gradient(160deg,#1565c0,#5b2a86)',
+  desc:'Uttara → Airport → Kuril → Banani → Mohakhali → Farmgate. Busy Banani traffic!'},
+ {id:'full',name:'Full Dhaka Loop',bn:'পুরো ঢাকা লুপ',stops:[0,1,2,3,4,5,6,7,8,0],unlock:1,
+  difficulty:'Hard',time:'~9 min',grad:'linear-gradient(160deg,#ef6c00,#a11c5e)',
+  desc:'All 9 stops around the ring and back to Uttara. Biggest fares + completion reward.'},
+];
+function routeDef(id){return ROUTES.find(r=>r.id===(id||S.selectedRoute))||ROUTES[2];}
+function routeDistanceKm(r){let d=0;for(let i=1;i<r.stops.length;i++){
+ let ds=STOPS[r.stops[i]].s-STOPS[r.stops[i-1]].s;if(ds<0)ds+=LOOP_LEN;d+=ds;}return d/1000;}
 const DEPOT={x:-RX+38,z:-RZ+42,r:26,name:'Uttara Depot'};
 const PUMP={x:RX-42,z:-RZ+40,r:22,name:'Airport Filling Station'};
+const REPAIR={x:-RX+42,z:64,r:24,name:'Mirpur Repair Garage'};
+const WASH={x:RX-44,z:RZ-42,r:24,name:'Gulistan Bus Wash'};
+const PARK_BAY={x:DEPOT.x+2,z:DEPOT.z+10,hx:5.5,hz:9}; // parking mission bay at depot
 const colliders=[]; // {x,z,r} or {x,z,hx,hz}
 function addCollider(x,z,r){colliders.push({x,z,r});}
 function addBoxCollider(x,z,hx,hz){colliders.push({x,z,hx,hz});}
@@ -215,6 +269,8 @@ function onRoad(x,z){
  if(Math.abs(z)<ROAD_W/2&&Math.abs(x)<RX)return true;   // horizontal cross road
  if(Math.hypot(x-DEPOT.x,z-DEPOT.z)<DEPOT.r)return true;
  if(Math.hypot(x-PUMP.x,z-PUMP.z)<PUMP.r)return true;
+ if(Math.hypot(x-REPAIR.x,z-REPAIR.z)<REPAIR.r)return true;
+ if(Math.hypot(x-WASH.x,z-WASH.z)<WASH.r)return true;
  return false;
 }
 
@@ -303,7 +359,7 @@ function buildRoads(){
  flatRoad(ROAD_W,2*RZ,0,0,Math.PI/2);                 // vertical cross road
  flatRoad(ROAD_W,2*RX,0,0,0);                         // horizontal cross road
  // depot + pump aprons
- [[DEPOT,0x8f978c],[PUMP,0xa8a29a]].forEach(([z,c])=>{
+ [[DEPOT,0x8f978c],[PUMP,0xa8a29a],[REPAIR,0x9a938a],[WASH,0x7fb3c8]].forEach(([z,c])=>{
   const m=new THREE.Mesh(new THREE.CircleGeometry(z.r,28),MAT.std(c,1));
   m.rotation.x=-Math.PI/2;m.position.set(z.x,.035,z.z);m.receiveShadow=true;world.add(m);});
  // zebra crossings at the 4 cross intersections
@@ -327,7 +383,8 @@ function buildBuildings(){
   let clear=true;
   for(const[dx,dz]of[[16,0],[-16,0],[0,16],[0,-16]])if(onRoad(x+dx,z+dz)){clear=false;break;}
   if(!clear)continue;
-  if(Math.hypot(x-DEPOT.x,z-DEPOT.z)<DEPOT.r+16||Math.hypot(x-PUMP.x,z-PUMP.z)<PUMP.r+14)continue;
+  if(Math.hypot(x-DEPOT.x,z-DEPOT.z)<DEPOT.r+16||Math.hypot(x-PUMP.x,z-PUMP.z)<PUMP.r+14||
+     Math.hypot(x-REPAIR.x,z-REPAIR.z)<REPAIR.r+14||Math.hypot(x-WASH.x,z-WASH.z)<WASH.r+14)continue;
   const w=rand(13,26),d=rand(13,26),h=rand(12,52)*(Math.abs(x)<150&&Math.abs(z)<110?1.25:.8);
   const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),choice(BUILDING_MATS));
   b.position.set(x,h/2,z);b.castShadow=true;b.receiveShadow=true;world.add(b);
@@ -455,6 +512,82 @@ function buildLandmarks(){
  [-6,0,6].forEach(x=>{const pump=new THREE.Mesh(new THREE.BoxGeometry(1.2,1.9,.8),MAT.std(0xd32f2f,.6));
   pump.position.set(x,.95,0);pumpG.add(pump);addCollider(PUMP.x+x,PUMP.z,1);});
  pumpG.position.set(PUMP.x,0,PUMP.z);world.add(pumpG);
+ /* --- Update 2.2 zones: Kuril flyover, Banani towers, Mohakhali terminal --- */
+ const kuril=STOPS[3],kp=lanePos(kuril.s,0);
+ const kFly=new THREE.Group();
+ const kDeck=new THREE.Mesh(new THREE.BoxGeometry(13,1.5,120),deckM);
+ kDeck.position.y=10;kDeck.castShadow=true;kFly.add(kDeck);
+ [-6.2,6.2].forEach(x=>{const r=new THREE.Mesh(new THREE.BoxGeometry(.4,1,120),railM);
+  r.position.set(x,11.2,0);kFly.add(r);});
+ for(let z=-52;z<=52;z+=26){if(Math.abs(z)<15)continue;
+  const pil=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.8,10,10),deckM);
+  pil.position.set(0,5,z);pil.castShadow=true;kFly.add(pil);
+  addCollider(kp.x+22,kp.z+z,2.1);}
+ const kSign=new THREE.Mesh(new THREE.PlaneGeometry(26,4.4),
+  new THREE.MeshBasicMaterial({map:signTex('KURIL FLYOVER','কুড়িল ফ্লাইওভার','#0a5c2e','#ffffff'),side:THREE.DoubleSide}));
+ kSign.position.set(0,8,0);kSign.rotation.y=Math.PI/2;kFly.add(kSign);
+ kFly.position.set(kp.x+22,0,kp.z);world.add(kFly);
+ // Banani: glass office towers just inside the east road
+ const banani=STOPS[4],bp=lanePos(banani.s,-(ROAD_W/2+30));
+ [[0,0,58],[26,-16,44],[-24,14,50],[8,30,38]].forEach(([dx,dz,h],i)=>{
+  const tower=new THREE.Mesh(new THREE.BoxGeometry(18,h,18),
+   new THREE.MeshStandardMaterial({map:buildingTex('#9fc6dd','#16324a'),roughness:.35,metalness:.35}));
+  tower.position.set(bp.x+dx,h/2,bp.z+dz);tower.castShadow=true;world.add(tower);
+  const cap=new THREE.Mesh(new THREE.BoxGeometry(19,1.2,19),MAT.std(0x0a6b4f,.7));
+  cap.position.set(bp.x+dx,h+.6,bp.z+dz);world.add(cap);
+  addBoxCollider(bp.x+dx,bp.z+dz,10.2,10.2);});
+ const bSign=new THREE.Mesh(new THREE.PlaneGeometry(24,4.6),
+  new THREE.MeshBasicMaterial({map:signTex('BANANI','বনানী','#0a3a5c','#ffd23f'),side:THREE.DoubleSide}));
+ const bsp=lanePos(banani.s,-(ROAD_W/2+9));
+ bSign.position.set(bsp.x,7,bsp.z);bSign.rotation.y=Math.PI/2;world.add(bSign);
+ // Mohakhali: bus terminal shed + parked buses vibe
+ const moha=STOPS[5],mp=lanePos(moha.s,ROAD_W/2+26);
+ const term2=new THREE.Group();
+ const tRoof2=new THREE.Mesh(new THREE.BoxGeometry(52,1.2,20),MAT.std(0xef6c00,.8));
+ tRoof2.position.y=9;tRoof2.castShadow=true;term2.add(tRoof2);
+ [[-24,-8],[24,-8],[-24,8],[24,8],[0,-8],[0,8]].forEach(([x,z])=>{
+  const p=new THREE.Mesh(new THREE.CylinderGeometry(.45,.45,9,8),MAT.std(0x607d8b,.6,.4));
+  p.position.set(x,4.5,z);term2.add(p);});
+ const mSign=new THREE.Mesh(new THREE.PlaneGeometry(36,5),
+  new THREE.MeshBasicMaterial({map:signTex('MOHAKHALI BUS TERMINAL','মহাখালী বাস টার্মিনাল','#7a2b00','#ffffff')}));
+ mSign.position.set(0,6.8,-10.2);mSign.rotation.y=Math.PI;term2.add(mSign);
+ term2.position.set(mp.x,0,mp.z);world.add(term2);
+ addBoxCollider(mp.x,mp.z,27,11);
+ // Repair garage structure
+ const repG=new THREE.Group();
+ const repBody=new THREE.Mesh(new THREE.BoxGeometry(30,9,18),BUILDING_MATS[6]);
+ repBody.position.y=4.5;repBody.castShadow=true;repG.add(repBody);
+ const repDoor=new THREE.Mesh(new THREE.BoxGeometry(12,6.5,.4),MAT.std(0x37474f,.6,.4));
+ repDoor.position.set(0,3.25,9.2);repG.add(repDoor);
+ const repSign=new THREE.Mesh(new THREE.PlaneGeometry(26,4.6),
+  new THREE.MeshBasicMaterial({map:signTex('🔧 REPAIR GARAGE','মেরামত গ্যারেজ','#4a3200','#ffd23f')}));
+ repSign.position.set(0,7.6,9.3);repG.add(repSign);
+ repG.position.set(REPAIR.x,0,REPAIR.z-16);world.add(repG);
+ addBoxCollider(REPAIR.x,REPAIR.z-16,16,10);
+ // Bus wash: arch + brushes + water sign
+ const washG=new THREE.Group();
+ const archM=MAT.std(0x0288d1,.5,.3);
+ [-5.5,5.5].forEach(x=>{const post=new THREE.Mesh(new THREE.BoxGeometry(1.1,6.4,1.1),archM);
+  post.position.set(x,3.2,0);washG.add(post);addCollider(WASH.x+x,WASH.z,1);});
+ const archTop=new THREE.Mesh(new THREE.BoxGeometry(12.2,1.4,2.2),archM);
+ archTop.position.y=6.6;washG.add(archTop);
+ const washSign=new THREE.Mesh(new THREE.PlaneGeometry(11,2.6),
+  new THREE.MeshBasicMaterial({map:signTex('🧼 BUS WASH','বাস ধোয়া','#01579b','#ffffff'),side:THREE.DoubleSide}));
+ washSign.position.set(0,6.6,1.2);washG.add(washSign);
+ [-3.4,3.4].forEach(x=>{const brush=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.1,4.6,10),
+   MAT.std(0x26c6da,.95));brush.position.set(x,2.6,0);washG.add(brush);
+  window._washBrushes=window._washBrushes||[];window._washBrushes.push(brush);});
+ washG.position.set(WASH.x,0,WASH.z);world.add(washG);
+ // Parking mission bay paint at depot
+ const bay=new THREE.Mesh(new THREE.PlaneGeometry(PARK_BAY.hx*2,PARK_BAY.hz*2),
+  new THREE.MeshBasicMaterial({color:0x2eff8f,transparent:true,opacity:.22}));
+ bay.rotation.x=-Math.PI/2;bay.position.set(PARK_BAY.x,.08,PARK_BAY.z);world.add(bay);
+ const bayEdge=new THREE.Mesh(new THREE.RingGeometry(1,1.06,4),
+  new THREE.MeshBasicMaterial({color:0x2eff8f,side:THREE.DoubleSide}));
+ bayEdge.rotation.x=-Math.PI/2;bayEdge.rotation.z=Math.PI/4;
+ bayEdge.scale.set(PARK_BAY.hx*1.42,PARK_BAY.hz*1.42,1);
+ bayEdge.position.set(PARK_BAY.x,.09,PARK_BAY.z);world.add(bayEdge);
+ window._parkBayMesh=bay;
 }
 
 /* ---------- Traffic signals ---------- */
@@ -531,6 +664,12 @@ function buildStops(){
    pole.position.set(x,1.65,z);g.add(pole);});
   const bench=new THREE.Mesh(new THREE.BoxGeometry(9,.18,1),MAT.std(0x8d6e63,.9));
   bench.position.set(0,.75,1);g.add(bench);
+  // waiting passengers' luggage by the bench (2.2 reference polish)
+  for(let li=0;li<3;li++){const suit=new THREE.Mesh(new THREE.BoxGeometry(.55,.75,.3),
+    MAT.std(choice([0xc62828,0x1565c0,0x6a1b9a,0x37474f]),.85));
+   suit.position.set(-3.4+li*3.1,.38,.2);suit.castShadow=true;g.add(suit);
+   const handle=new THREE.Mesh(new THREE.BoxGeometry(.3,.08,.06),MAT.std(0x222222,.7));
+   handle.position.set(-3.4+li*3.1,.8,.2);g.add(handle);}
   const sign=new THREE.Mesh(new THREE.PlaneGeometry(8.6,2.4),
    new THREE.MeshBasicMaterial({map:signTex(st.name+' Bus Stop',st.bn+' বাস স্টপ','#064e2b','#ffffff'),side:THREE.DoubleSide}));
   sign.position.set(0,4.6,0);g.add(sign);
@@ -615,9 +754,33 @@ function buildBusMesh(def,paintHex){
   const wy=decks===2?(d===0?2.0:3.6):H-.95;
   const shield=new THREE.Mesh(new THREE.BoxGeometry(W*.86,1.15,.08),glass);
   shield.position.set(0,wy,frontZ+.02);shield.rotation.x=-.07;g.add(shield);}
+ const destCanvas=document.createElement('canvas');destCanvas.width=512;destCanvas.height=128;
+ const destTex=new THREE.CanvasTexture(destCanvas);destTex.encoding=THREE.sRGBEncoding;
  const board=new THREE.Mesh(new THREE.PlaneGeometry(W*.8,.5),
-  new THREE.MeshBasicMaterial({map:signTex('UTTARA ⇌ GULISTAN','উত্তরা - গুলিস্তান','#111111','#ffd23f')}));
+  new THREE.MeshBasicMaterial({map:destTex}));
  board.position.set(0,H-.28,frontZ+.06);g.add(board);
+ // flame / wave livery decals on the new buses (fictional, canvas-drawn)
+ if(def.livery){
+  const livTex=canvasTex(1024,160,(c,w,h)=>{c.clearRect(0,0,w,h);
+   if(def.livery==='flame'){
+    const cols=['#ff5722','#ff9800','#ffd23f'];
+    cols.forEach((col,ci)=>{c.fillStyle=col;c.beginPath();c.moveTo(0,h);
+     for(let x=0;x<=w;x+=32){const y=h-18-ci*22-Math.abs(Math.sin(x*.011+ci*1.7))*(86-ci*20);
+      c.lineTo(x,y);}
+     c.lineTo(w,h);c.closePath();c.globalAlpha=.92;c.fill();c.globalAlpha=1;});
+   }else{
+    const cols=['#ffd23f','#ffffff','#00e5ff'];
+    cols.forEach((col,ci)=>{c.strokeStyle=col;c.lineWidth=17-ci*3;c.beginPath();
+     for(let x=0;x<=w;x+=16){const y=h*.58+Math.sin(x*.012+ci*1.1)*30+ci*20;
+      if(x===0)c.moveTo(x,y);else c.lineTo(x,y);}
+     c.stroke();});
+   }});
+  [-1,1].forEach(side=>{
+   const liv=new THREE.Mesh(new THREE.PlaneGeometry(L*.94,1.05),
+    new THREE.MeshBasicMaterial({map:livTex,transparent:true}));
+   liv.position.set(side*(W/2+.055),1.28,-.2);
+   liv.rotation.y=side>0?Math.PI/2:-Math.PI/2;g.add(liv);});
+ }
  const grille=new THREE.Mesh(new THREE.BoxGeometry(W*.55,.5,.08),MAT.std(0x263238,.6,.4));
  grille.position.set(0,.95,frontZ+.03);g.add(grille);
  const bumper=new THREE.Mesh(new THREE.BoxGeometry(W+.1,.42,.3),MAT.std(0x37474f,.7));
@@ -641,6 +804,8 @@ function buildBusMesh(def,paintHex){
   ind.position.set(side*(W/2+.03),1.15,frontZ-.5);g.add(ind);
   (g.userData.indicators=g.userData.indicators||[]).push(ind);
  });
+ if(def.acPod){const pod=new THREE.Mesh(new THREE.BoxGeometry(W*.62,.42,L*.42),MAT.std(0xe8ecee,.6,.2));
+  pod.position.set(0,H+.18,-.4);pod.castShadow=true;g.add(pod);}
  // rear window
  const rearWin=new THREE.Mesh(new THREE.BoxGeometry(W*.8,1.0,.07),glass);
  rearWin.position.set(0,H-.95,-frontZ-.02);g.add(rearWin);
@@ -697,19 +862,56 @@ function buildBusMesh(def,paintHex){
  const hubC=new THREE.Mesh(new THREE.CylinderGeometry(.11,.11,.09,12),MAT.std(0x37474f,.6));
  hubC.rotation.x=Math.PI/2;swheel.add(hubC);
  swheel.position.set(.62,1.78,frontZ-1.62);swheel.rotation.x=-.42;cabin.add(swheel);
+ // stylised driver arms + hands on the wheel (turn with steering)
+ const arms=new THREE.Group();
+ const skinM=MAT.std(0xa0662c,.85),sleeveM=MAT.std(0x1565c0,.95);
+ [-1,1].forEach(side=>{
+  const hand=new THREE.Mesh(new THREE.SphereGeometry(.085,10,8),skinM);
+  hand.position.set(side*.335,.06,0);arms.add(hand);
+  const fore=new THREE.Mesh(new THREE.CylinderGeometry(.062,.075,.62,8),skinM);
+  fore.position.set(side*.40,-.24,.10);fore.rotation.z=side*.32;fore.rotation.x=.5;arms.add(fore);
+  const sleeve=new THREE.Mesh(new THREE.CylinderGeometry(.085,.10,.42,8),sleeveM);
+  sleeve.position.set(side*.47,-.52,.30);sleeve.rotation.z=side*.30;sleeve.rotation.x=.65;arms.add(sleeve);});
+ arms.position.copy(swheel.position);arms.rotation.x=-.42;cabin.add(arms);
+ // GPS phone mount on the dash (route + next stop, redrawn by updateGps)
+ const gpsCanvas=document.createElement('canvas');gpsCanvas.width=160;gpsCanvas.height=200;
+ const gpsTex=new THREE.CanvasTexture(gpsCanvas);gpsTex.encoding=THREE.sRGBEncoding;
+ const phone=new THREE.Group();
+ const phoneBody=new THREE.Mesh(new THREE.BoxGeometry(.23,.31,.03),MAT.std(0x111418,.5,.4));
+ phone.add(phoneBody);
+ const gpsScreen=new THREE.Mesh(new THREE.PlaneGeometry(.20,.28),
+  new THREE.MeshBasicMaterial({map:gpsTex}));
+ gpsScreen.position.z=-.021;gpsScreen.rotation.y=Math.PI;phone.add(gpsScreen);
+ phone.position.set(-.42,2.08,frontZ-1.22);phone.rotation.x=-.18;phone.rotation.y=.25;cabin.add(phone);
+ // neon dashboard accent strip (settings toggle)
+ const neon=new THREE.Mesh(new THREE.BoxGeometry(W*.84,.045,.045),
+  new THREE.MeshStandardMaterial({color:0x221133,emissive:0x00e5ff,emissiveIntensity:2.2}));
+ neon.position.set(0,2.07,frontZ-1.44);neon.visible=!!S.settings.neon;cabin.add(neon);
  // passenger seats rows
  const seatM=MAT.std(0x27567d,.95);
  for(let r=0;r<6;r++)[-0.72,0.72].forEach(x=>{
   const seat=new THREE.Mesh(new THREE.BoxGeometry(1.0,.95,.55),seatM);
   seat.position.set(x,1.15,frontZ-3.2-r*1.35);cabin.add(seat);});
  g.add(cabin);
+ // driver figure in the seat (visible through windshield in chase view;
+ // hidden in cockpit cam via hideInCockpit)
+ const driver=new THREE.Group();
+ const dTorso=new THREE.Mesh(new THREE.CylinderGeometry(.27,.36,.78,10),MAT.std(0x1565c0,.95));
+ dTorso.position.y=.42;driver.add(dTorso);
+ const dHead=new THREE.Mesh(new THREE.SphereGeometry(.24,12,10),MAT.std(0xa0662c,.85));
+ dHead.position.y=1.06;driver.add(dHead);
+ const dCap=new THREE.Mesh(new THREE.SphereGeometry(.26,12,7,0,TAU,0,Math.PI/2),MAT.std(0x0a6b4f,.9));
+ dCap.position.y=1.10;driver.add(dCap);
+ const dBrim=new THREE.Mesh(new THREE.CylinderGeometry(.27,.27,.04,12),MAT.std(0x0a6b4f,.9));
+ dBrim.position.set(0,1.12,.16);dBrim.scale.z=.7;driver.add(dBrim);
+ driver.position.set(.62,1.28,frontZ-2.25);g.add(driver);
  // headlight beams (spotlights toggled)
  const beams=[];
  [-1,1].forEach(side=>{const sp=new THREE.SpotLight(0xfff2c0,0,85,.46,.55,1.2);
   sp.position.set(side*W*.36,1.15,frontZ+.2);
   sp.target.position.set(side*W*.5,0,frontZ+42);
   g.add(sp);g.add(sp.target);beams.push(sp);});
- g.userData={hideInCockpit:g.children.filter(c=>c!==cabin&&c!==door&&c!==rearDoor&&!c.isLight&&c.type!=='Object3D'),wheels:wheels,door:door,doorClosedZ:frontZ-1.7,rearDoor:rearDoor,rearDoorClosedZ:rearDoorClosedZ,swheel:swheel,wipers:wipers,
+ g.userData={hideInCockpit:g.children.filter(c=>c!==cabin&&c!==door&&c!==rearDoor&&!c.isLight&&c.type!=='Object3D'),wheels:wheels,door:door,doorClosedZ:frontZ-1.7,rearDoor:rearDoor,rearDoorClosedZ:rearDoorClosedZ,swheel:swheel,arms:arms,neon:neon,gpsCanvas:gpsCanvas,gpsTex:gpsTex,destCanvas:destCanvas,destTex:destTex,wipers:wipers,basePaint:new THREE.Color(paintHex),
   headMat:headMat,tailMat:tailMat,beams:beams,paintMat:paint,doorMat:doorMat,
   indicators:g.userData.indicators||[],def:def};
  return g;
@@ -807,7 +1009,10 @@ const player={mesh:null,def:busDef(),x:0,z:0,yaw:0,speed:0,steer:0,gear:'N',
  gearNum:1,gearDir:1,autoGear:S.settings.autoGear!==false,rpm:650,latVel:0,handbrake:false,
  fuel:S.fuel,condition:S.condition,doorsOpen:false,doorAnim:0,lights:false,
  pax:[], // {dest:stopIdx, fare}
- mode:'menu',routeNext:1,routeStart:0,routeFare:0,routeDamage:0,distAcc:0,crashCooldown:0};
+ mode:'menu',routeNext:1,routeStart:0,routeFare:0,routeDamage:0,distAcc:0,crashCooldown:0,
+ dirt:S.dirt||0,neutral:false,indicator:0,hazard:false,pitch:0,roll:0,prevSpeed:0,accelEst:0,
+ routeId:S.selectedRoute||'full',routeStops:routeDef().stops.slice(),routePos:1,routeServed:0,
+ parkTimer:0,parkHold:0,parkDone:false};
 function spawnPlayerAtStop(idx){
  const st=STOPS[idx];const p=lanePos(st.s,ROAD_W/2-2.8);
  player.x=p.x;player.z=p.z;player.yaw=Math.atan2(p.tx,p.tz);player.speed=0;player.steer=0;player.latVel=0;
@@ -819,16 +1024,30 @@ function rebuildPlayerBus(){
  player.mesh=buildBusMesh(player.def,paint);
  scene.add(player.mesh);
  syncPlayerMesh(0);
+ if(typeof updateDestBoard==='function')updateDestBoard();
 }
 function syncPlayerMesh(dt){
  if(!player.mesh)return;
  const speedFrac=clamp(Math.abs(player.speed)*3.6/MAX_SPEED_KMH,0,1);
- player.mesh.position.set(player.x,-.035*speedFrac*speedFrac,player.z); // downforce squat
+ // suspension: pitch under accel/brake, roll in corners, gentle bounce (2.2)
+ const bounce=dt?Math.sin(performance.now()*.011)*.012*speedFrac:0;
+ player.mesh.position.set(player.x,-.035*speedFrac*speedFrac+bounce,player.z); // downforce squat
  player.mesh.rotation.y=player.yaw;
- // body roll from steering; downforce stiffens it at speed
- const roll=clamp(-player.steer*player.speed*.006,-.05,.05)*(1-speedFrac*.45);
- player.mesh.rotation.z=lerp(player.mesh.rotation.z,roll,dt?Math.min(1,dt*6):1);
+ const rollT=clamp(-player.steer*player.speed*.009-player.latVel*.012,-.085,.085)*(1-speedFrac*.35);
+ player.roll=lerp(player.roll,rollT,dt?Math.min(1,dt*5.5):1);
+ player.mesh.rotation.z=player.roll;
+ const pitchT=clamp(-player.accelEst*.0075,-.06,.06); // nose up on accel, dive on brake
+ player.pitch=lerp(player.pitch,pitchT,dt?Math.min(1,dt*5):1);
+ player.mesh.rotation.x=player.pitch;
  const u=player.mesh.userData;
+ if(u.arms)u.arms.rotation.z=-player.steer*2.4;
+ if(u.neon)u.neon.visible=!!S.settings.neon;
+ // dirt tint on paint (wash resets it)
+ if(u.paintMat&&u.basePaint){
+  const d=clamp(player.dirt,0,100)/100;
+  u.paintMat.color.copy(u.basePaint).lerp(new THREE.Color(0x5d4a33),d*.55);
+  u.paintMat.roughness=.32+d*.5;
+  if(u.doorMat)u.doorMat.color.copy(u.paintMat.color);}
  u.wheels.forEach((w,i)=>{w.rotation.x+=player.speed*dt/.55;
   if(i<2)w.rotation.y=player.steer*.9;});
  u.swheel.rotation.z=-player.steer*2.4;
@@ -848,10 +1067,13 @@ function syncPlayerMesh(dt){
  u.beams.forEach(b=>b.intensity=li);
  u.headMat.emissive.setHex(player.lights?0xffedb5:0x222211);
  u.tailMat.emissive.setHex((input.brake||input.handbrake)?0xff2222:0x440000);
- // indicators blink when steering hard at low speed / hazard with doors open
+ // indicators: hazard = both, indicator = one side, doors open = both (2.2)
  const blink=(performance.now()%900)<450;
- const indOn=blink&&(player.doorsOpen||Math.abs(player.steer)>.55);
- u.indicators.forEach(m=>m.material.emissive.setHex(indOn?0xff9500:0x000000));
+ u.indicators.forEach((m,i)=>{ // i=0 left(-x), i=1 right(+x)
+  const side=i===0?-1:1;
+  const on=blink&&(player.hazard||player.doorsOpen||player.indicator===side||
+   (Math.abs(player.steer)>.55&&Math.sign(player.steer)===side));
+  m.material.emissive.setHex(on?0xff9500:0x000000);});
 }
 
 /* ---------- Traffic AI ---------- */
@@ -870,14 +1092,16 @@ function spawnTrafficVehicle(far){
   if(Math.hypot(p.x-player.x,p.z-player.z)>(far?90:55))break;s=rand(0,LOOP_LEN);}
  const baseSpeed=kind==='rickshaw'?rand(3.2,4.6):kind==='cng'?rand(7,10):
   kind==='truck'?rand(8,11):kind==='bus'?rand(8,11.5):kind==='moto'?rand(10,15):rand(9,14);
- const v={mesh:mesh,kind:kind,s:s,lane:lane,dir:dir,speed:baseSpeed*.7,baseSpeed:baseSpeed,
-  len:mesh.userData.len,braking:false,honked:0};
+ const v={mesh:mesh,kind:kind,s:s,lane:lane,laneTarget:lane,dir:dir,speed:baseSpeed*.7,baseSpeed:baseSpeed,
+  len:mesh.userData.len,braking:false,honked:0,laneTimer:rand(2,7)};
  scene.add(mesh);traffic.push(v);placeTraffic(v);return v;
 }
 function placeTraffic(v){
  const p=lanePos(v.s,v.lane);
  v.mesh.position.set(p.x,0,p.z);
- v.mesh.rotation.y=Math.atan2(p.tx*v.dir,p.tz*v.dir);
+ // smooth heading incl. lane-change angle (2.2)
+ const laneVel=(v.laneTarget-v.lane);
+ v.mesh.rotation.y=Math.atan2(p.tx*v.dir,p.tz*v.dir)+clamp(laneVel*.06,-.22,.22)*v.dir;
  v.x=p.x;v.z=p.z;
 }
 function clearTraffic(){traffic.forEach(v=>scene.remove(v.mesh));traffic.length=0;}
@@ -913,6 +1137,20 @@ function updateTraffic(dt){
   const sig=signalAhead(v.s,v.dir);
   if(sig&&(sig.state==='r'||(sig.state==='y'&&sig.dist>12))){
    target=Math.min(target,sig.dist<10?0:Math.max(0,(sig.dist-8)*.55));}
+  // lane changing (2.2): overtake slow vehicles / shift away from player
+  v.laneTimer-=dt;
+  const inner=v.dir>0?ROAD_W/2-5.6:-(ROAD_W/2-5.6);
+  const outer=v.dir>0?ROAD_W/2-2.0:-(ROAD_W/2-2.0);
+  if(v.laneTimer<=0){v.laneTimer=rand(2.5,6);
+   const blocked=target<v.baseSpeed*.55&&v.speed>2;
+   const canOvertake=v.kind!=='rickshaw'&&Math.abs(v.laneTarget-outer)<.5;
+   if(blocked&&canOvertake)v.laneTarget=inner;
+   else if(!blocked&&Math.random()<.4)v.laneTarget=outer;}
+  if(dPlayer<20&&Math.abs(player.speed)<2){ // player stopped nearby: give room
+   const pHere=lanePos(v.s,v.lane);
+   const side=(player.x-pHere.x)*pHere.ox+(player.z-pHere.z)*pHere.oz;
+   if(Math.abs(side)<4)v.laneTarget=side>0?inner:outer;}
+  v.lane=lerp(v.lane,v.laneTarget,Math.min(1,dt*1.1)); // smooth lane follow
   v.braking=target<v.speed-.4;
   const accel=v.braking?-7:2.2;
   v.speed=clamp(v.speed+clamp(target-v.speed,accel*dt,2.2*dt),0,v.baseSpeed*1.15);
@@ -974,7 +1212,7 @@ function updateWeather(dt){
 }
 
 /* ---------- Input ---------- */
-function isDriving(){return player.mode==='route'||player.mode==='free';}
+function isDriving(){return player.mode==='route'||player.mode==='free'||player.mode==='parking';}
 const input={gas:false,brake:false,left:false,right:false,handbrake:false,wheelSteer:0,wheelActive:false};
 const keyMap={KeyW:'gas',ArrowUp:'gas',KeyS:'brake',ArrowDown:'brake',
  KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'handbrake'};
@@ -987,6 +1225,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyL')toggleLights();
   if(e.code==='KeyO'||e.code==='KeyE')toggleDoors();
   if(e.code==='KeyM')toggleTransmission();
+  if(e.code==='KeyF')doService();
   if(e.code==='BracketLeft')shiftDown();
   if(e.code==='BracketRight')shiftUp();
   if(e.code==='KeyP'||e.code==='Escape')pauseGame();
@@ -1050,6 +1289,7 @@ function applyCockpitVisibility(){
 }
 /* ---------- Gearbox (port of BusGearbox.cs) ---------- */
 function gearLabel(){
+ if(player.neutral)return 'N';
  if(player.gearDir<0)return 'R';
  if(player.autoGear&&Math.abs(player.speed)<.3&&!input.gas)return 'N';
  return String(player.gearNum);
@@ -1196,44 +1436,116 @@ function updateBoarding(dt){
 }
 function updatePaxHud(){$('hudPax').textContent=player.pax.length+'/'+player.def.cap;}
 function advanceRoute(servedIdx){
- player.routeNext=(player.routeNext+1)%STOPS.length;
- updateRouteHud();
- if(servedIdx===0){ // served Uttara again = full loop complete
-  player.routeNext=1;
-  setTimeout(()=>{if(player.mode==='route')routeServedUttara();},900);
- }else{
-  toast('➡ Next stop: <b>'+STOPS[player.routeNext].name+'</b> '+STOPS[player.routeNext].bn,2600);
+ player.routeServed++;
+ // routeStops sequence (2.2 route selection); last stop served = complete
+ if(player.routePos>=player.routeStops.length-1){
+  setTimeout(()=>{if(player.mode==='route')routeComplete();},900);
+  return;
  }
+ player.routePos++;
+ player.routeNext=player.routeStops[player.routePos];
+ updateRouteHud();
+ toast('➡ Next stop: <b>'+STOPS[player.routeNext].name+'</b> '+STOPS[player.routeNext].bn,2600);
 }
-function routeServedUttara(){
+function routeComplete(){
+ const r=routeDef(player.routeId);
  const mins=(performance.now()-player.routeStart)/60000;
  let stars=5;
  if(player.routeDamage>18)stars-=2;else if(player.routeDamage>7)stars-=1;
- if(mins>9)stars-=1;
+ if(mins>12)stars-=1;
+ if(player.dirt>70)stars-=1; // passengers notice a filthy bus
  stars=clamp(stars,1,5);
- const reward=1200+stars*350;
+ const reward=Math.round((700+routeDistanceKm(r)*450)+stars*300);
  addMoney(reward);addXP(120);S.stats.routesDone++;
  S.stats.bestRating=Math.max(S.stats.bestRating,stars);
+ S.routeStars[r.id]=Math.max(S.routeStars[r.id]||0,stars);
  checkMissions();save();
- showDialog('🏁 Route Complete!',
-  'Uttara → Airport → Khilkhet → Farmgate → Gulistan → Mirpur → Uttara<br>'+
+ showDialog('🏁 Route Complete! '+r.bn,
+  '<b>'+r.name+'</b><br>'+r.stops.map(i=>STOPS[i].name).join(' → ')+'<br>'+
   '⭐ Rating: '+'★'.repeat(stars)+'☆'.repeat(5-stars)+'<br>'+
   '🎟️ Fares earned: <b>'+fmtTk(player.routeFare)+'</b><br>'+
   '🏆 Completion reward: <b>'+fmtTk(reward)+'</b><br>'+
-  '🔧 Damage taken: '+Math.round(player.routeDamage)+'% &nbsp; ⏱ '+mins.toFixed(1)+' min',
-  [{label:'▶ Drive the route again',fn:()=>{startDrive('route');}},
-   {label:'🛣️ Free Drive',fn:()=>startDrive('free')},
+  '🔧 Damage: '+Math.round(player.routeDamage)+'% &nbsp; 🧼 Dirt: '+Math.round(player.dirt)+'% &nbsp; ⏱ '+mins.toFixed(1)+' min',
+  [{label:'▶ Drive this route again',primary:true,fn:()=>startDrive('route')},
+   {label:'🗂️ Choose another route',fn:()=>{toMenu();showScreen('scrRoutes');refreshRouteList();}},
    {label:'🏠 Main Menu',fn:()=>toMenu()}]);
+}
+function routeServedUttara(){routeComplete();} // back-compat alias
+function updateDestBoard(){
+ const u=player.mesh&&player.mesh.userData;
+ if(!u||!u.destCanvas)return;
+ const g=u.destCanvas.getContext('2d');
+ g.fillStyle='#111111';g.fillRect(0,0,512,128);
+ g.strokeStyle='#ffd23f';g.lineWidth=6;g.strokeRect(6,6,500,116);
+ g.fillStyle='#ffd23f';g.textAlign='center';
+ const next=player.mode==='route'?STOPS[player.routeNext]:null;
+ g.font='900 52px Arial';
+ g.fillText(next?('➡ '+next.name.toUpperCase()):'DHAKA CITY',256,58);
+ g.font='bold 40px Arial';g.fillStyle='#ffffff';
+ g.fillText(next?next.bn:'ঢাকা সিটি সার্ভিস',256,108);
+ u.destTex.needsUpdate=true;
 }
 function updateRouteHud(){
  if(player.mode==='route'){
   const st=STOPS[player.routeNext];
-  $('routeTitle').textContent='Next stop: '+st.name+' '+st.bn;
-  $('routeSub').textContent='Route Uttara → Airport → Khilkhet → Farmgate → Gulistan → Mirpur';
+  const dropHere=player.pax.some(p=>p.dest===player.routeNext);
+  $('routeTitle').textContent='পরের স্টপ: '+st.bn+' ('+st.name+') — '+(dropHere?'যাত্রী নামাও + তোলো':'যাত্রী তোলো');
+  $('routeSub').textContent=routeDef(player.routeId).name+' • স্টপ '+player.routeServed+'/'+(player.routeStops.length-1)+' served';
+ }else if(player.mode==='parking'){
+  $('routeTitle').textContent='🅿️ Parking Mission';
+  $('routeSub').textContent='Park inside the green bay at Uttara Depot';
  }else if(player.mode==='free'){
   $('routeTitle').textContent='Free Drive — Dhaka';
   $('routeSub').textContent='Pick up passengers at any yellow stop zone';
  }
+ // route progress bar + pins
+ const rp=$('routeProgress');
+ if(rp){
+  if(player.mode==='route'){
+   const r=routeDef(player.routeId);
+   const frac=clamp(player.routePos/(player.routeStops.length-1),0,1);
+   $('rpStart').textContent='📍 '+STOPS[r.stops[0]].name;
+   $('rpEnd').textContent='🏁 '+STOPS[r.stops[r.stops.length-1]].name;
+   $('rpMid').textContent=player.routeServed+'/'+(player.routeStops.length-1);
+   $('rpFill').style.width=(frac*100)+'%';
+   $('rpBus').style.left=(frac*100)+'%';
+  }else if(player.mode==='parking'){
+   $('rpStart').textContent='📍 Uttara';$('rpEnd').textContent='🅿️ Depot bay';
+   $('rpMid').textContent='⏱ '+Math.max(0,Math.ceil(player.parkTimer))+'s';
+   const frac=clamp(1-player.parkTimer/120,0,1);
+   $('rpFill').style.width=(frac*100)+'%';$('rpBus').style.left=(frac*100)+'%';
+  }else{
+   $('rpStart').textContent='📍 Dhaka';$('rpEnd').textContent='🛣️ Free';
+   $('rpMid').textContent='';$('rpFill').style.width='0%';$('rpBus').style.left='0%';
+  }
+ }
+ updateGps();updateDestBoard();
+}
+let gpsTimer=0;
+function updateGps(){ // redraw cockpit GPS phone (2.2)
+ const u=player.mesh&&player.mesh.userData;
+ if(!u||!u.gpsCanvas)return;
+ const g=u.gpsCanvas.getContext('2d'),w=160,h=200;
+ g.fillStyle='#14532d';g.fillRect(0,0,w,h);
+ g.strokeStyle='#f7c948';g.lineWidth=15;g.lineJoin='round';g.beginPath();
+ for(let s=0;s<=LOOP_LEN;s+=22){const p=loopPoint(s);
+  const mx=(p.x+RX+40)/(2*(RX+40))*w,my=(p.z+RZ+30)/(2*(RZ+30))*(h-52);
+  if(s===0)g.moveTo(mx,my);else g.lineTo(mx,my);}
+ g.closePath();g.stroke();
+ STOPS.forEach((st,i)=>{const p=lanePos(st.s,ROAD_W/2+4);
+  const mx=(p.x+RX+40)/(2*(RX+40))*w,my=(p.z+RZ+30)/(2*(RZ+30))*(h-52);
+  g.fillStyle=(player.mode==='route'&&player.routeNext===i)?'#ffd23f':'#2eff8f';
+  g.beginPath();g.arc(mx,my,4,0,TAU);g.fill();});
+ const px=(player.x+RX+40)/(2*(RX+40))*w,py=(player.z+RZ+30)/(2*(RZ+30))*(h-52);
+ g.fillStyle='#ffffff';g.beginPath();g.arc(px,py,5,0,TAU);g.fill();
+ g.fillStyle='#06281a';g.fillRect(0,h-50,w,50);
+ g.fillStyle='#2eff8f';g.font='bold 15px Arial';g.textAlign='center';
+ const label=player.mode==='route'?('➡ '+STOPS[player.routeNext].name):
+  player.mode==='parking'?'🅿️ Depot bay':'Free Drive';
+ g.fillText(label,w/2,h-28);
+ g.fillStyle='#ffffff';g.font='12px Arial';
+ g.fillText(routeDef(player.routeId).bn+' • GPS',w/2,h-10);
+ u.gpsTex.needsUpdate=true;
 }
 function updateDriving(dt){
  const def=player.def;
@@ -1247,7 +1559,9 @@ function updateDriving(dt){
   wheelAngleDeg=input.wheelSteer*WHEEL_MAX_DEG;}
  const steerTarget=clamp((input.left?1:0)+(input.right?-1:0)-input.wheelSteer,-1,1);
  const maxSteer=lerp(.62,.16,clamp(Math.abs(player.speed)*3.6/MAX_SPEED_KMH,0,1))*sens;
- player.steer=lerp(player.steer,steerTarget*maxSteer,Math.min(1,dt*7));
+ // steering return-to-center is faster than turn-in (2.2 handling)
+ const steerRate=steerTarget===0?10:7;
+ player.steer=lerp(player.steer,steerTarget*maxSteer,Math.min(1,dt*steerRate));
  // throttle / brake / reverse
  const fuelOk=player.fuel>0;
  updateGearbox();
@@ -1256,7 +1570,7 @@ function updateDriving(dt){
  const kmh=player.speed*3.6;
  const canDrive=fuelOk&&!player.doorsOpen;
  let accel=0;
- if(input.gas&&canDrive){
+ if(input.gas&&canDrive&&!player.neutral){
   if(player.autoGear&&player.speed<-.4){
    accel=def.brake*1.35*brakeMul; // gas while reversing = brake to a stop first
   }else if(player.gearDir<0){ // reverse gear (manual R, or auto brake-pedal reverse)
@@ -1267,13 +1581,15 @@ function updateDriving(dt){
   }
   if(player.condition<25)accel*=.55;
  }
+ // braking curve (2.2): firm bite at low speed, progressive at high speed
+ const brakeCurve=def.brake*1.35*brakeMul*(1+clamp(1-Math.abs(kmh)/45,0,1)*.30);
  if(input.brake){
-  if(player.autoGear){
-   if(player.speed>.4)accel=-def.brake*1.35*brakeMul; // stronger brakes (BusController)
+  if(player.autoGear&&!player.neutral){
+   if(player.speed>.4)accel=-brakeCurve;
    else if(canDrive){player.gearDir=-1;
     accel=-def.accel*engMul*REVERSE_RATIO*(1-clamp(-kmh/REVERSE_MAX_KMH,0,1)*.8);}
-  }else if(Math.abs(player.speed)>.05){ // manual: brake pedal only brakes
-   accel=-Math.sign(player.speed)*def.brake*1.35*brakeMul;
+  }else if(Math.abs(player.speed)>.05){ // manual/neutral: brake pedal only brakes
+   accel=-Math.sign(player.speed)*brakeCurve;
    if(Math.abs(accel*dt)>Math.abs(player.speed))accel=-player.speed/dt;
   }
  }
@@ -1339,8 +1655,12 @@ function updateDriving(dt){
   player.speed*=.32;player.latVel*=.3;save();
  }else if(hit){player.speed*=.55;player.latVel*=.4;}
  player.x=nx;player.z=nz;
- // distance / fuel
+ player.accelEst=dt>0?lerp(player.accelEst,(player.speed-player.prevSpeed)/dt,Math.min(1,dt*6)):0;
+ player.prevSpeed=player.speed;
+ // distance / fuel / dirt (2.2: dirt builds while driving, rain rinses a little)
  const dist=Math.abs(player.speed)*dt;
+ if(dist>0)player.dirt=clamp(player.dirt+dist*.006*(onRoad(player.x,player.z)?1:3)
+   -(weather.current==='rain'?dist*.004:0),0,100);
  player.distAcc+=dist;S.stats.kmTotal+=dist/1000;
  if(player.distAcc>500){player.distAcc=0;checkMissions();save();}
  const tankCap=def.fuelCap*(1+S.upgrades.tank*.3);
@@ -1362,18 +1682,42 @@ function updateDriving(dt){
  updateHud(rpm);
 }
 let shake=0,serviceCooldown=0;
+function serviceZoneAt(){
+ if(Math.hypot(player.x-PUMP.x,player.z-PUMP.z)<PUMP.r)return'fuel';
+ if(Math.hypot(player.x-REPAIR.x,player.z-REPAIR.z)<REPAIR.r)return'repair';
+ if(Math.hypot(player.x-WASH.x,player.z-WASH.z)<WASH.r)return'wash';
+ if(Math.hypot(player.x-DEPOT.x,player.z-DEPOT.z)<DEPOT.r)return'depot';
+ return null;}
+function washCost(){return Math.round(120+player.dirt*2.2);}
+function doWash(){
+ const cost=washCost();
+ if(player.dirt<4){toast('🧼 Bus is already clean ✨');return false;}
+ if(S.money<cost){toast('💰 Not enough money — wash costs '+fmtTk(cost));return false;}
+ addMoney(-cost);player.dirt=0;S.dirt=0;S.stats.washes++;save();sfx.chime();
+ toast('🧼 Bus washed — shining like new! (−'+fmtTk(cost)+')');return true;}
+function doService(){ // 🧰 button / F key: context service at current zone (2.2)
+ const zone=serviceZoneAt();
+ if(!zone){toast('🧰 No service here — drive to ⛽ fuel, 🔧 repair or 🧼 wash (marked on minimap)');return null;}
+ if(Math.abs(player.speed)>.6){toast('🧰 Stop the bus first, then use the service');return zone;}
+ if(zone==='fuel')doRefuel();
+ else if(zone==='repair'||zone==='depot')doRepair();
+ else if(zone==='wash')doWash();
+ return zone;}
 function updateServiceZones(dt){
  const prompt=$('prompt');let msg='';
- const dDepot=Math.hypot(player.x-DEPOT.x,player.z-DEPOT.z);
- const dPump=Math.hypot(player.x-PUMP.x,player.z-PUMP.z);
+ const zone=serviceZoneAt();
  const stopped=Math.abs(player.speed)<.4;
- if(dDepot<DEPOT.r){
+ if(zone==='depot'){
   if(stopped&&!S.stats.parked){S.stats.parked=1;checkMissions();}
-  if(player.condition<99)msg='🔧 Depot — tap REPAIR in pause menu (cost '+fmtTk(repairCost())+')';
+  if(player.mode==='parking')msg=''; // parking HUD handles its own prompt below
+  else if(player.condition<99)msg='🔧 Depot — press 🧰 (F) to REPAIR ('+fmtTk(repairCost())+')';
   else msg='🚌 Uttara Depot — bus is in good condition ✔';
- }else if(dPump<PUMP.r){
-  if(player.fuel<97)msg='⛽ Filling station — tap REFUEL in pause menu (cost '+fmtTk(fuelCost())+')';
-  else msg='⛽ Tank is full ✔';
+ }else if(zone==='fuel'){
+  msg=player.fuel<97?'⛽ Filling station — press 🧰 (F) to REFUEL ('+fmtTk(fuelCost())+')':'⛽ Tank is full ✔';
+ }else if(zone==='repair'){
+  msg=player.condition<99?'🔧 Repair garage — press 🧰 (F) to REPAIR ('+fmtTk(repairCost())+')':'🔧 Condition 100% ✔';
+ }else if(zone==='wash'){
+  msg=player.dirt>=4?'🧼 Bus wash — press 🧰 (F) to WASH ('+fmtTk(washCost())+', dirt '+Math.round(player.dirt)+'%)':'🧼 Bus is clean ✨';
  }else{
   const near=nearestStop(24);
   if(near&&stopped&&!player.doorsOpen&&!boarding)
@@ -1405,14 +1749,22 @@ function doRefuel(){
 const camPos=new THREE.Vector3(0,8,-18);
 const camLook=new THREE.Vector3(0,2,0);
 function updateCamera(dt,t){
- if(player.mode==='menu'||player.mode==='garage'){
+ if(player.mode==='garage'){
+  // showroom view: selected bus centre/front, lineup behind it (2.2)
+  const fx=Math.sin(player.yaw),fz=Math.cos(player.yaw);
+  const lx=fz,lz=-fx; // left/door side = showroom side
+  const sway=Math.sin(t*.25)*2.2;
+  camera.position.lerp(new THREE.Vector3(
+   player.x-lx*17+fx*(7+sway),5.6,player.z-lz*17+fz*(7+sway)),Math.min(1,dt*3));
+  camera.lookAt(player.x+lx*5,2.0,player.z+lz*5);
+  camLook.set(player.x,2.1,player.z);
+  return;
+ }
+ if(player.mode==='menu'){
   const a=t*.14;
   const cx=player.x+Math.sin(a)*17,cz=player.z+Math.cos(a)*17;
   camera.position.lerp(new THREE.Vector3(cx,5.2,cz),Math.min(1,dt*2.5));
-  if(player.mode==='garage'){
-   const rx=Math.cos(a),rz=-Math.sin(a);
-   camera.lookAt(player.x+rx*7,2.0,player.z+rz*7);
-  }else camera.lookAt(player.x,2.1,player.z);
+  camera.lookAt(player.x,2.1,player.z);
   camLook.set(player.x,2.1,player.z);
   return;
  }
@@ -1456,18 +1808,36 @@ function updateHud(rpm){
  $('fuelFill').style.background=player.fuel<18?'#ff5252':'';
  $('dmgFill').style.width=player.condition+'%';
  $('dmgFill').style.background=player.condition<35?'#ff5252':'';
+ const dirtEl=$('dirtFill');if(dirtEl)dirtEl.style.width=player.dirt+'%';
+ const tf=$('topFuelFill');if(tf){tf.style.width=player.fuel+'%';
+  tf.style.background=player.fuel<18?'#ff5252':'';}
+ const hs=$('hShifter');
+ if(hs){hs.classList.toggle('on',!player.autoGear);
+  if(!player.autoGear)hs.querySelectorAll('.hcell').forEach(c=>
+   c.classList.toggle('cur',c.dataset.gear===gearLabel()));}
+ document.querySelectorAll('.dnrBtn').forEach(b=>{
+  const k=b.dataset.dnr;
+  b.classList.toggle('active',k==='N'?player.neutral:k==='R'?(!player.neutral&&player.gearDir<0):(!player.neutral&&player.gearDir>0));});
  // nav arrow to next stop / nearest stop
  let tx,tz;
  if(player.mode==='route'){const p=lanePos(STOPS[player.routeNext].s,ROAD_W/2-2.8);tx=p.x;tz=p.z;
   const d=Math.hypot(tx-player.x,tz-player.z);
-  $('routeSub').textContent='Distance '+Math.round(d)+' m • Passengers '+player.pax.length+
+  const elapsedS=Math.floor((performance.now()-player.routeStart)/1000);
+  $('routeSub').textContent=Math.round(d)+' m • যাত্রী '+player.pax.length+'/'+player.def.cap+
+   ' • স্টপ '+player.routeServed+'/'+(player.routeStops.length-1)+
+   ' • ⏱ '+Math.floor(elapsedS/60)+':'+String(elapsedS%60).padStart(2,'0')+
    ' • Fares '+fmtTk(player.routeFare);
+ }else if(player.mode==='parking'){tx=PARK_BAY.x;tz=PARK_BAY.z;
+  $('routeSub').textContent='⏱ '+Math.max(0,Math.ceil(player.parkTimer))+'s left • '+
+   Math.round(Math.hypot(tx-player.x,tz-player.z))+' m to the bay'+
+   (player.parkHold>0?' • holding… '+player.parkHold.toFixed(1)+'/2s':'');
  }else{const near=nearestStop(9999);const p=lanePos(near.stop.def.s,ROAD_W/2-2.8);tx=p.x;tz=p.z;}
  const targetAng=Math.atan2(tx-player.x,tz-player.z);
  let rel=targetAng-player.yaw;
  $('navArrow').style.transform='rotate('+(-rel*180/Math.PI)+'deg)';
  drawSteerWheel();
- drawMinimap();
+ if((updateHud._f=(updateHud._f||0)+1)%5===0)drawMinimap(); // throttle (2.2 perf)
+ if(performance.now()-gpsTimer>2000){gpsTimer=performance.now();updateGps();}
 }
 function mapXY(x,z,w,h){return[(x+(RX+70))/(2*(RX+70))*w,(z+(RZ+60))/(2*(RZ+60))*h];}
 function drawMapBase(g,w,h){
@@ -1487,13 +1857,19 @@ function drawMapBase(g,w,h){
   const isNext=player.mode==='route'&&player.routeNext===i;
   g.fillStyle=isNext?'#ffd23f':'#2eff8f';
   g.beginPath();g.arc(mx,my,isNext?8:6,0,TAU);g.fill();
-  g.fillStyle='#ffffff';g.fillText(st.name,mx,my-11);});
+  if(w>=300||isNext){g.fillStyle='#ffffff';g.fillText(st.name,mx,my-11);}});
  const[dx,dy]=mapXY(DEPOT.x,DEPOT.z,w,h);
  g.fillStyle='#4fc3f7';g.fillRect(dx-6,dy-6,12,12);
  g.fillStyle='#fff';g.fillText('Depot',dx,dy-10);
  const[px,py]=mapXY(PUMP.x,PUMP.z,w,h);
  g.fillStyle='#ffb74d';g.fillRect(px-6,py-6,12,12);
  g.fillStyle='#fff';g.fillText('⛽',px,py-10);
+ const[rx2,ry2]=mapXY(REPAIR.x,REPAIR.z,w,h);
+ g.fillStyle='#ffd23f';g.fillRect(rx2-6,ry2-6,12,12);
+ g.fillStyle='#fff';g.fillText('🔧',rx2,ry2-10);
+ const[wx,wy]=mapXY(WASH.x,WASH.z,w,h);
+ g.fillStyle='#4fc3f7';g.fillRect(wx-6,wy-6,12,12);
+ g.fillStyle='#fff';g.fillText('🧼',wx,wy-10);
 }
 function drawMinimap(){
  const c=$('minimap'),g=c.getContext('2d');
@@ -1511,6 +1887,8 @@ function showScreen(id){
  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));
  if(id==='scrMenu'){player.mode='menu';$('hud').classList.remove('on');refreshMoney();}
  if(id==='scrGarage'){player.mode='garage';refreshGarage();}
+ if(id==='scrRoutes')refreshRouteList();
+ if(window._showroom)window._showroom.visible=(id==='scrGarage');
  if(id==='scrMap'){const c=$('bigMap');drawMapBase(c.getContext('2d'),c.width,c.height);
   const g=c.getContext('2d');const[mx,my]=mapXY(player.x,player.z,c.width,c.height);
   g.fillStyle='#ffd23f';g.beginPath();g.arc(mx,my,9,0,TAU);g.fill();
@@ -1532,27 +1910,85 @@ function showDialog(title,body,buttons){
   btn.onclick=()=>{sfx.click();b.fn();};wrap.appendChild(btn);});
  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id==='scrDialog'));
 }
-function startDrive(mode){
+function routeUnlocked(r){return S.level>=(r.unlock||1);}
+function startDrive(mode,routeId){
  sfx.init();hideScreens();paused=false;
+ if(window._showroom)window._showroom.visible=false;
  if(S.settings.musicOn)playMusic();
  player.mode=mode;S.started=true;
- player.fuel=S.fuel;player.condition=S.condition;
+ player.fuel=S.fuel;player.condition=S.condition;player.dirt=S.dirt||0;
  player.pax=[];player.doorsOpen=false;boarding=null;
- player.gearNum=1;player.gearDir=1;player.rpm=650;player.latVel=0;player.handbrake=false;
+ player.gearNum=1;player.gearDir=1;player.neutral=false;player.indicator=0;player.hazard=false;
+ player.rpm=650;player.latVel=0;player.handbrake=false;player.prevSpeed=0;player.accelEst=0;
  input.gas=input.brake=input.handbrake=false;input.wheelSteer=0;input.wheelActive=false;wheelAngleDeg=0;refreshTransUI();
  $('btnDoors').classList.remove('active');
- spawnPlayerAtStop(0);
+ if(mode==='route'){
+  const r=routeDef(routeId);
+  if(!routeUnlocked(r)){toast('🔒 '+r.name+' unlocks at Level '+r.unlock);showScreen('scrRoutes');return;}
+  player.routeId=r.id;S.selectedRoute=r.id;
+  player.routeStops=r.stops.slice();player.routePos=1;player.routeNext=r.stops[1];player.routeServed=0;
+  spawnPlayerAtStop(r.stops[0]);
+ }else spawnPlayerAtStop(0);
  camLook.set(player.x,2.2,player.z); // snap smoothed look to the bus
- if(mode==='route'){player.routeNext=1;player.routeStart=performance.now();
+ if(mode==='route'){player.routeStart=performance.now();
   player.routeFare=0;player.routeDamage=0;
-  toast('🎟️ Route started! First stop: <b>Airport</b> — follow the green arrow. Open doors at Uttara first to pick up passengers!',4600);
+  toast('🎟️ '+routeDef(player.routeId).name+'<br>First stop: <b>'+STOPS[player.routeNext].name+'</b> — open doors here first to pick up passengers!',4600);
+ }else if(mode==='parking'){
+  player.parkTimer=120;player.parkHold=0;player.parkDone=false;player.routeDamage=0;
+  toast('🅿️ Parking Mission — drive to the <b>green bay</b> at Uttara Depot (follow the arrow) and stop inside it for 2 seconds!',5200);
  }else toast('🛣️ Free Drive — explore Dhaka! Yellow zones are bus stops.',3600);
  $('hud').classList.add('on');applyCockpitVisibility();
  updateRouteHud();updatePaxHud();refreshMoney();save();drawMinimap();
 }
 function toMenu(){paused=false;player.mode='menu';applyCockpitVisibility();sfx.setEngine(0,false);
- S.fuel=player.fuel;S.condition=player.condition;save();
+ S.fuel=player.fuel;S.condition=player.condition;S.dirt=player.dirt;save();
  spawnPlayerAtStop(0);showScreen('scrMenu');}
+function updateParking(dt){
+ if(player.mode!=='parking'||player.parkDone)return;
+ player.parkTimer-=dt;
+ const inside=Math.abs(player.x-PARK_BAY.x)<PARK_BAY.hx&&Math.abs(player.z-PARK_BAY.z)<PARK_BAY.hz;
+ if(inside&&Math.abs(player.speed)<.4)player.parkHold+=dt;
+ else player.parkHold=Math.max(0,player.parkHold-dt*1.5);
+ if(window._parkBayMesh)window._parkBayMesh.material.opacity=inside?.45:.22;
+ if(player.parkHold>=2){
+  player.parkDone=true;
+  const reward=800+Math.round(Math.max(0,player.parkTimer))*10;
+  addMoney(reward);addXP(80);S.stats.parkMissions++;S.stats.parked=1;
+  checkMissions();save();sfx.chime();
+  showDialog('🅿️ Parking Complete!',
+   'Perfect parking, '+S.driverName+'!<br>⏱ Time left: '+Math.max(0,Math.round(player.parkTimer))+'s<br>'+
+   '🏆 Reward: <b>'+fmtTk(reward)+'</b>',
+   [{label:'🅿️ Park again',primary:true,fn:()=>startDrive('parking')},
+    {label:'🎟️ Drive a route',fn:()=>{toMenu();showScreen('scrRoutes');}},
+    {label:'🏠 Main Menu',fn:()=>toMenu()}]);
+ }else if(player.parkTimer<=0){
+  player.parkDone=true;
+  showDialog('⏱ Time Up!','The parking timer ran out. No reward this time — try again, driver!',
+   [{label:'🅿️ Try again',primary:true,fn:()=>startDrive('parking')},
+    {label:'🏠 Main Menu',fn:()=>toMenu()}]);
+ }
+}
+function refreshRouteList(){
+ $('routeSelSub').innerHTML='⭐ Level '+S.level+' • 💰 '+fmtTk(S.money)+' • '+(S.driverName||'Kabir')+' — stars are saved per route.';
+ const wrap=$('routeList');wrap.innerHTML='';
+ ROUTES.forEach(r=>{
+  const unlocked=routeUnlocked(r),stars=S.routeStars[r.id]||0;
+  const card=document.createElement('div');
+  card.className='routeCard'+(unlocked?'':' locked');
+  card.innerHTML='<div class="thumb" style="background:'+r.grad+'">🚌 '+r.bn+'</div>'+
+   '<div style="flex:1"><h3>'+(unlocked?'':'🔒 ')+r.name+'</h3>'+
+   '<div class="meta">'+r.desc+'<br>📍 '+r.stops.map(i=>STOPS[i].name).join(' → ')+
+   '<br>🛣️ '+routeDistanceKm(r).toFixed(1)+' km • ⏱ '+r.time+' • ⚡ '+r.difficulty+
+   (unlocked?'':' • 🔒 Unlocks at Level '+r.unlock)+'</div>'+
+   '<div class="stars">'+'★'.repeat(stars)+'☆'.repeat(5-stars)+'</div></div>';
+  const btn=document.createElement('button');
+  btn.className='btn primary';btn.style.width='150px';btn.style.alignSelf='center';
+  btn.textContent=unlocked?'▶ START':'🔒 Lv '+r.unlock;
+  btn.disabled=!unlocked;
+  btn.onclick=()=>startDrive('route',r.id);
+  card.appendChild(btn);wrap.appendChild(card);
+ });
+}
 function pauseGame(){
  if(!isDriving())return;
  paused=true;sfx.setEngine(0,false);
@@ -1561,6 +1997,7 @@ function pauseGame(){
   [{label:'▶ Resume driving',primary:true,fn:()=>{hideScreens();paused=false;}},
    {label:'⛽ Refuel ('+fmtTk(fuelCost())+')',fn:()=>{doRefuel();pauseGame();}},
    {label:'🔧 Repair ('+fmtTk(repairCost())+')',fn:()=>{doRepair();pauseGame();}},
+   {label:'🧼 Wash bus ('+fmtTk(washCost())+', dirt '+Math.round(player.dirt)+'%)',fn:()=>{doWash();pauseGame();}},
    {label:'🆘 Emergency fuel ৳500',fn:()=>{if(S.money>=500){addMoney(-500);player.fuel=Math.max(player.fuel,35);toast('⛽ Emergency fuel added');}else toast('💰 Not enough money');pauseGame();}},
    {label:'🔄 Restart at Uttara',fn:()=>{hideScreens();paused=false;spawnPlayerAtStop(0);player.speed=0;player.gearNum=1;player.gearDir=1;}},
    {label:'🏠 Main Menu (progress saved)',fn:()=>toMenu()}]);
@@ -1571,8 +2008,8 @@ $('btnContinue').onclick=()=>{sfx.click();
  else showScreen('scrSingle');};
 $('btnNewGame').onclick=()=>{sfx.click();
  showDialog('🆕 New Game','Start a fresh career? Your money, buses, XP and missions will be reset.',
-  [{label:'✔ Yes, start fresh',primary:true,fn:()=>{const keepSettings=S.settings,keepWhats=S.whatsNew21;
-     S=defaultSave();S.settings=keepSettings;S.whatsNew21=keepWhats;save();
+  [{label:'✔ Yes, start fresh',primary:true,fn:()=>{const keepSettings=S.settings,keepWhats=S.whatsNew22,keepName=S.driverName;
+     S=defaultSave();S.settings=keepSettings;S.whatsNew22=keepWhats;S.whatsNew21=true;S.driverName=keepName;save();
      player.autoGear=S.settings.autoGear!==false;refreshTransUI();player.fuel=100;player.condition=100;
      rebuildPlayerBus();refreshMoney();showScreen('scrSingle');
      toast('🆕 New career started — good luck, driver!');}},
@@ -1587,8 +2024,36 @@ $('btnProfile').onclick=()=>{sfx.click();showScreen('scrProfile');};
 $('btnExit').onclick=()=>{sfx.click();save();
  showDialog('🚪 Exit','Thanks for playing <b>Bangladesh Bus Simulator</b>!<br>Progress is saved. On Android, press the Back button or close the app to exit.',
   [{label:'▶ Keep playing',primary:true,fn:()=>showScreen('scrMenu')}]);};
-$('btnStartRoute').onclick=()=>startDrive('route');
+$('btnStartRoute').onclick=()=>{sfx.click();showScreen('scrRoutes');};
 $('btnStartFree').onclick=()=>startDrive('free');
+$('btnStartParking').onclick=()=>startDrive('parking');
+$('btnStartBig').onclick=()=>{sfx.click();showScreen('scrSingle');};
+$('btnDaily').onclick=()=>{sfx.init();claimDailyReward();};
+$('btnEditName').onclick=()=>{sfx.click();
+ showDialog('✏️ Driver Name',
+  'Your name shows on the profile card and parking results.<br><br>'+
+  '<input id="nameInput" maxlength="24" value="'+(S.driverName||'Kabir').replace(/"/g,'')+
+  '" style="width:100%;padding:11px;border-radius:9px;border:1px solid rgba(255,255,255,.4);background:#0a2a3f;color:#fff;font-size:17px">',
+  [{label:'✔ Save name',primary:true,fn:()=>{
+     const v=($('nameInput').value||'').trim();
+     if(v){S.driverName=v;save();refreshMoney();toast('🪪 Driver name: <b>'+v+'</b>');}
+     showScreen('scrMenu');}},
+   {label:'✕ Cancel',fn:()=>showScreen('scrMenu')}]);};
+$('btnService').onclick=()=>doService();
+document.querySelectorAll('.dnrBtn').forEach(b=>b.onclick=()=>{
+ const k=b.dataset.dnr;sfx.click();
+ if(k==='N'){player.neutral=true;toast('⚙️ Neutral — engine disconnected',1500);}
+ else if(k==='D'){player.neutral=false;player.gearDir=1;if(player.gearNum<1)player.gearNum=1;toast('⚙️ Drive',1200);}
+ else if(k==='R'){
+  if(player.speed>1.4){toast('⚙️ Stop before selecting R',1800);return;}
+  player.neutral=false;player.gearDir=-1;toast('⚙️ Reverse',1200);}
+});
+$('btnHazard').onclick=()=>{player.hazard=!player.hazard;sfx.click();
+ $('btnHazard').classList.toggle('active',player.hazard);};
+$('btnIndL').onclick=()=>{player.indicator=player.indicator>0?0:1;sfx.click();
+ $('btnIndL').classList.toggle('active',player.indicator>0);$('btnIndR').classList.remove('active');};
+$('btnIndR').onclick=()=>{player.indicator=player.indicator<0?0:-1;sfx.click();
+ $('btnIndR').classList.toggle('active',player.indicator<0);$('btnIndL').classList.remove('active');};
 $('selWeather').onchange=e=>{S.settings.weather=e.target.value;save();
  if(e.target.value!=='auto')setWeather(e.target.value);else setWeather('sunny');};
 $('selTraffic').onchange=e=>{S.settings.traffic=+e.target.value;save();ensureTraffic();};
@@ -1602,7 +2067,7 @@ $('btnMusicMenu').onclick=()=>toggleMusic();
 $('btnMusicHud').onclick=()=>toggleMusic();
 $('btnGearUp').onclick=()=>shiftUp();
 $('btnGearDown').onclick=()=>shiftDown();
-$('btnWhatsNewOk').onclick=()=>{S.whatsNew21=true;S.whatsNew20=true;save();sfx.click();
+$('btnWhatsNewOk').onclick=()=>{S.whatsNew22=true;S.whatsNew21=true;S.whatsNew20=true;save();sfx.click();
  $('whatsNew').classList.remove('on');};
 $('btnWeather').onclick=()=>{const order=['sunny','rain','fog','night'];
  const next=order[(order.indexOf(weather.current)+1)%order.length];
@@ -1689,8 +2154,7 @@ function refreshMissions(){
    '<span class="'+(done?'done':'')+'">'+(done?'Done':fmtTk(m.reward))+'</span></div>';}).join('');
 }
 function refreshProfile(){
- const rank=S.level>=8?'Transport Company Owner':S.level>=5?'Bus Owner':S.level>=3?'Professional Driver':'Beginner Driver';
- $('profileSub').innerHTML='🏅 Rank: <b>'+rank+'</b> • ⭐ Level '+S.level;
+ $('profileSub').innerHTML='🧑‍✈️ <b>'+(S.driverName||'Kabir')+'</b> • 🏅 Rank: <b>'+rankName()+'</b> • ⭐ Level '+S.level;
  const rows=[['💰 Money',fmtTk(S.money)],['🚌 Current bus',busDef().name],
   ['🧑‍🤝‍🧑 Passengers transported',S.stats.paxTotal],
   ['🎟️ Fare earnings',fmtTk(S.stats.fareTotal)],
@@ -1698,7 +2162,10 @@ function refreshProfile(){
   ['🏁 Routes completed',S.stats.routesDone],
   ['⭐ Best route rating',S.stats.bestRating?('★'.repeat(S.stats.bestRating)):'—'],
   ['💥 Crashes',S.stats.crashes],
-  ['🎯 Missions done',S.missionsDone.length+'/'+MISSIONS.length]];
+  ['🎯 Missions done',S.missionsDone.length+'/'+MISSIONS.length],
+  ['🅿️ Parking missions',S.stats.parkMissions||0],
+  ['🧼 Bus washes',S.stats.washes||0],
+  ['🎟️ Route stars',ROUTES.map(r=>r.bn+' '+'★'.repeat(S.routeStars[r.id]||0)).join(' • ')]];
  $('profileStats').innerHTML=rows.map(r=>'<div class="mission"><span>'+r[0]+'</span><b>'+r[1]+'</b></div>').join('');
 }
 /* settings */
@@ -1724,6 +2191,7 @@ function syncSettingsUI(){
  $('tglAmb').classList.toggle('on',S.settings.amb);
  $('tglShake').classList.toggle('on',S.settings.shake);
  $('tglWheel').classList.toggle('on',S.settings.wheel!==false);
+ const tn=$('tglNeon');if(tn)tn.classList.toggle('on',!!S.settings.neon);
  $('setTrans').value=player.autoGear?'auto':'manual';
  refreshMusicUI();
 }
@@ -1742,15 +2210,37 @@ bindToggle('tglSound','sound',()=>{if(sfx.master)sfx.master.gain.value=S.setting
 bindToggle('tglAmb','amb');
 bindToggle('tglShake','shake');
 bindToggle('tglWheel','wheel',()=>applyWheelVisibility());
+bindToggle('tglNeon','neon',()=>{if(player.mesh&&player.mesh.userData.neon)
+ player.mesh.userData.neon.visible=!!S.settings.neon;});
 
 /* ---------- Build world & main loop ---------- */
 buildGround();buildRoads();buildBuildings();buildTreesAndLights();
 buildLandmarks();buildSignals();buildStops();buildRain();
+(function buildShowroom(){ // garage showroom lineup (2.2, reference-inspired)
+ const grp=new THREE.Group();
+ const base=lanePos(STOPS[0].s,ROAD_W/2-2.8);
+ const yaw=Math.atan2(base.tx,base.tz);
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(120,34),
+  new THREE.MeshStandardMaterial({color:0xdfe6ea,roughness:.35,metalness:.15}));
+ floor.rotation.x=-Math.PI/2;floor.rotation.z=-Math.atan2(base.tz,base.tx);
+ floor.position.set(base.x+base.ox*17,.06,base.z+base.oz*17);floor.receiveShadow=true;grp.add(floor);
+ const wall=new THREE.Mesh(new THREE.BoxGeometry(120,15,.6),
+  new THREE.MeshStandardMaterial({color:0xbfd9e8,roughness:.6,transparent:true,opacity:.55}));
+ wall.position.set(base.x+base.ox*33,7.5,base.z+base.oz*33);
+ wall.rotation.y=yaw+Math.PI/2;grp.add(wall);
+ BUSES.forEach((def,i)=>{
+  const paint=S.paints[def.id]!==undefined?S.paints[def.id]:def.color;
+  const m=buildBusMesh(def,paint);
+  const off=(i-(BUSES.length-1)/2)*15;
+  m.position.set(base.x+base.tx*off+base.ox*19,0,base.z+base.tz*off+base.oz*19);
+  m.rotation.y=yaw;grp.add(m);});
+ grp.visible=false;scene.add(grp);window._showroom=grp;
+})();
 rebuildPlayerBus();spawnPlayerAtStop(0);
 camera.position.set(player.x+13,5.4,player.z+13);camera.lookAt(player.x,2,player.z);
 ensureTraffic();
 applyQuality();syncSettingsUI();refreshMoney();refreshTransUI();
-if(!S.whatsNew21)$('whatsNew').classList.add('on');
+if(!S.whatsNew22)$('whatsNew').classList.add('on');
 applyWheelVisibility();
 applyMusicVolume();refreshMusicUI();
 setWeather(S.settings.weather==='auto'?'sunny':S.settings.weather);
@@ -1763,7 +2253,8 @@ function loop(now){
  let dt=Math.min(.05,(now-lastT)/1000);lastT=now;elapsed+=dt;
  updateSignals(elapsed);
  if(!paused){
-  if(isDriving()){updateDriving(dt);updateBoarding(dt);}
+  if(isDriving()){updateDriving(dt);updateBoarding(dt);updateParking(dt);
+   if(window._washBrushes)window._washBrushes.forEach(b=>b.rotation.y+=dt*3);}
   else{syncPlayerMesh(dt);sfx.setEngine(0,false);
    if(garagePreview)garagePreview.rotation.y+=dt*.25;}
   updateTraffic(dt);
@@ -1776,12 +2267,14 @@ function loop(now){
  renderer.render(scene,camera);
 }
 requestAnimationFrame(loop);
-setInterval(()=>{if(isDriving()){S.fuel=player.fuel;S.condition=player.condition;save();}},8000);
+setInterval(()=>{if(isDriving()){S.fuel=player.fuel;S.condition=player.condition;S.dirt=player.dirt;save();}},8000);
 
 /* QA / screenshot hooks via URL params, e.g. ?screen=garage ?screen=drive&weather=night */
 const params=new URLSearchParams(location.search);
 if(params.get('weather')){S.settings.weather=params.get('weather');setWeather(params.get('weather'));}
-if(params.get('screen')==='garage'){garageIdx=1;showScreen('scrGarage');}
+if(params.get('screen')==='garage'){garageIdx=params.get('bus')?clamp(+params.get('bus'),0,BUSES.length-1):1;showScreen('scrGarage');}
+if(params.get('screen')==='routes')showScreen('scrRoutes');
+if(params.get('nonew'))$('whatsNew').classList.remove('on');
 if(params.get('screen')==='drive'){startDrive(params.get('mode')||'route');
  if(params.get('stop')){const si=clamp(+params.get('stop'),0,STOPS.length-1);
   spawnPlayerAtStop(si);player.routeNext=(si+1)%STOPS.length;updateRouteHud();
@@ -1800,7 +2293,11 @@ window.__game={player:player,traffic:traffic,S:S,startDrive:startDrive,input:inp
  boarding:()=>boarding,showScreen:showScreen,shiftUp:shiftUp,shiftDown:shiftDown,
  toggleTransmission:toggleTransmission,setTransmission:setTransmission,
  GEAR_RATIOS:GEAR_RATIOS,gearLabel:gearLabel,updateDriving:updateDriving,
- updateBoarding:updateBoarding,sfx:sfx,isDriving:isDriving,version:'2.1',
+ updateBoarding:updateBoarding,sfx:sfx,isDriving:isDriving,version:'2.2',
+ ROUTES:ROUTES,routeDef:routeDef,routeUnlocked:routeUnlocked,refreshRouteList:refreshRouteList,
+ doService:doService,doWash:doWash,washCost:washCost,serviceZoneAt:serviceZoneAt,
+ updateParking:updateParking,claimDailyReward:claimDailyReward,BUSES:BUSES,
+ rebuildPlayerBus:rebuildPlayerBus,save:save,defaultSave:defaultSave,
  setWheelSteer:setWheelSteer,lastBoardingStats:()=>lastBoardingStats,stopObjs:stopObjs,
  musicAudio:musicAudio,toggleMusic:toggleMusic,playMusic:playMusic,pauseMusic:pauseMusic};
 
@@ -1920,6 +2417,80 @@ window.__game.test=function(){
   out.khilkhetFareEarned=S.money-khilMoney0;
   out.routeNextAfterKhilkhet=STOPS[player.routeNext].name;
   toggleDoors();
+  /* --- Update 2.2 tests --- */
+  out.stops22=STOPS.map(s=>s.name);
+  out.newStops=['Kuril','Banani','Mohakhali'].map(n=>STOPS.findIndex(s=>s.name===n));
+  // serve Banani (new zone): queue, boarding, fares, route advances to Mohakhali
+  const bananiIdx=STOPS.findIndex(s=>s.name==='Banani');
+  spawnPlayerAtStop(bananiIdx);player.speed=0;player.mode='route';
+  player.routeId='full';player.routeStops=routeDef('full').stops.slice();
+  player.routePos=player.routeStops.indexOf(bananiIdx);player.routeNext=bananiIdx;
+  const banMoney0=S.money;
+  toggleDoors();out.bananiBoardingStarted=!!boarding;
+  for(let i=0;i<80&&boarding;i++)updateBoarding(.5);
+  out.bananiBoardingGroup=lastBoardingStats;
+  out.bananiFareEarned=S.money-banMoney0;
+  out.routeNextAfterBanani=STOPS[player.routeNext].name;
+  toggleDoors();
+  // new buses selectable + drive
+  out.busCount=BUSES.length;
+  S.bus='minibus';rebuildPlayerBus();
+  out.minibus={name:player.def.name,cap:player.def.cap,len:player.def.len};
+  spawnPlayerAtStop(0);player.speed=0;player.doorsOpen=false;setTransmission(true,true);
+  input.gas=true;for(let i=0;i<120;i++)updateDriving(1/30);input.gas=false;
+  out.minibusDroveKmh=Math.round(Math.abs(player.speed)*3.6);
+  player.speed=0;S.bus='nagar';rebuildPlayerBus();
+  out.nagar={name:player.def.name,decks:player.def.decks,cap:player.def.cap};
+  S.bus='local';rebuildPlayerBus();spawnPlayerAtStop(0);player.speed=0;
+  // services: refuel / repair / wash transactions
+  S.money=Math.max(S.money,20000);
+  player.x=PUMP.x;player.z=PUMP.z;player.speed=0;player.fuel=20;
+  let m0=S.money;out.serviceFuelZone=doService();
+  out.refuel={fuel:player.fuel,paid:m0-S.money};
+  player.x=REPAIR.x;player.z=REPAIR.z;player.condition=40;
+  m0=S.money;out.serviceRepairZone=doService();
+  out.repair={condition:player.condition,paid:m0-S.money};
+  player.x=WASH.x;player.z=WASH.z;player.dirt=80;
+  m0=S.money;out.serviceWashZone=doService();
+  out.wash={dirt:player.dirt,paid:m0-S.money,washes:S.stats.washes};
+  out.dirtTintReset=player.dirt===0;
+  // parking mission completes inside the bay
+  startDrive('parking');
+  player.x=PARK_BAY.x;player.z=PARK_BAY.z;player.speed=0;
+  m0=S.money;
+  for(let i=0;i<10&&!player.parkDone;i++)updateParking(.5);
+  out.parking={done:player.parkDone,reward:S.money-m0,missions:S.stats.parkMissions};
+  hideScreens();paused=false;
+  // route selection + lock logic + stars
+  const lvlKeep=S.level;S.level=1;
+  out.routeLocks=ROUTES.map(r=>({id:r.id,unlock:r.unlock,unlocked:routeUnlocked(r)}));
+  S.level=lvlKeep;
+  out.routeDistances=ROUTES.map(r=>({id:r.id,km:+routeDistanceKm(r).toFixed(2),stops:r.stops.length}));
+  S.routeStars.city=4;save();
+  out.routeStarsSaved=JSON.parse(localStorage.getItem(SAVE_KEY)).routeStars.city===4;
+  // daily reward once per day
+  S.lastDaily='';m0=S.money;
+  out.dailyFirst=claimDailyReward();out.dailyPaid=S.money-m0;
+  out.dailySecondSameDay=claimDailyReward();
+  // old-save migration: 2.1-shaped save gains 2.2 fields
+  const oldSave={money:12345,level:3,bus:'coach',settings:{quality:2},stats:{paxTotal:9}};
+  const merged=Object.assign(defaultSave(),oldSave);
+  merged.settings=Object.assign(defaultSave().settings,oldSave.settings);
+  merged.stats=Object.assign(defaultSave().stats,oldSave.stats);
+  out.migration={money:merged.money,driverName:merged.driverName,dirt:merged.dirt,
+   routeStars:merged.routeStars,neon:merged.settings.neon,quality:merged.settings.quality,
+   paxTotal:merged.stats.paxTotal,parkMissions:merged.stats.parkMissions};
+  // D/N/R neutral + hazard/indicator state
+  startDrive('free');player.neutral=true;
+  input.gas=true;for(let i=0;i<60;i++)updateDriving(1/30);input.gas=false;
+  out.neutralNoDrive=Math.abs(player.speed)<.2&&gearLabel()==='N';
+  player.neutral=false;player.hazard=true;player.indicator=1;
+  out.hazardIndicator={hazard:player.hazard,indicator:player.indicator};
+  player.hazard=false;player.indicator=0;player.speed=0;
+  // suspension pitch/roll react
+  spawnPlayerAtStop(0);player.speed=10;player.steer=.4;player.accelEst=-6;
+  syncPlayerMesh(1/30);
+  out.suspension={roll:+player.roll.toFixed(3),pitch:+player.pitch.toFixed(3)};
   out.missions=MISSIONS.length;out.buses=BUSES.map(b=>b.name);
   out.saveMoney=S.money;out.level=S.level;
  }catch(e){out.exception=String(e&&e.stack||e);}

@@ -24,6 +24,22 @@ The project has two tracks:
    - `BusAudioController` → engine pitch follows RPM
    - `BusInput` → keyboard control scheme
 
+## Update 2.2 highlights
+
+- Map: Kuril (flyover), Banani (towers), Mohakhali (terminal) — 9 stops
+- Buses: City Mini Bus + Dhaka Nagar Double-Decker (6 total), showroom
+  lineup, flame/wave liveries, destination board, driver figure
+- Routes: 3 route cards with level locks + saved stars; parking missions
+- Services: fuel / repair / wash + dirt system (🧰/F interaction)
+- Career: profile card, editable name, daily reward; handling suspension
+  roll/pitch; traffic lane-changing; D/N/R, hazard/indicators, H-shifter,
+  cockpit arms + GPS phone, neon dash toggle
+- Android versionName 2.2 / versionCode 4, same package/signing/save key;
+  save migration defaults new fields
+- Unity: BusFuelStation, BusRepairGarage, BusRouteManager,
+  BusParkingMission, TrafficSignalAI starter scripts
+- Full notes: `Docs/RELEASE_NOTES_2.2.md`
+
 ## Update 2.1 highlights
 
 - Touch steering wheel UI in the playable game (drag/rotate ±135°,

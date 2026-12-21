@@ -2,6 +2,19 @@
 
 Ready-to-play ZIP builds of Bangladesh Bus Simulator.
 
+## Bangladesh-Bus-Simulator-v2.2.zip
+
+Contains:
+
+- `BangladeshBusSimulator.apk` — Android app (Android 7+, landscape,
+  offline, package `com.kabir.bussimulator`, version 2.2 / versionCode 4).
+  Installs over v2.1 keeping progress. New: Kuril/Banani/Mohakhali stops,
+  2 new buses, route selection, parking missions, fuel/repair/wash
+  services, daily reward, D/N/R + hazard/indicators, cockpit arms/GPS.
+- `BangladeshBusSimulator.html` — self-contained standalone game.
+- `README.md` + `RELEASE_NOTES_2.2.md` — changelog and honest status.
+- Screenshots of the menu, garage showroom, route select, cockpit, Banani.
+
 ## Bangladesh-Bus-Simulator-v2.1.zip
 
 Contains:

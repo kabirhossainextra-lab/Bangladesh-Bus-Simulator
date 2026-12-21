@@ -3,7 +3,7 @@
 A bus-driving simulator inspired by Dhaka, Bangladesh — drive city routes,
 pick up passengers, earn fares, upgrade your bus and build your career.
 
-**Current release: Update 2.1** — playable on Android and in any modern
+**Current release: Update 2.2** (branch `update-2.2`, pending merge) — playable on Android and in any modern
 browser, fully offline, landscape, fictional bus branding only.
 
 ## What's in this repository
@@ -17,15 +17,35 @@ browser, fully offline, landscape, fictional bus branding only.
 | [`Builds/`](Builds/) | Ready-to-play ZIP builds (Android APK + standalone HTML) |
 | [`.github/workflows/`](.github/workflows/) | GitHub Actions automation: CI validation, ZIP packaging and tagged releases |
 
-## Game features (Update 2.1)
+## Game features (Update 2.2)
+
+- **Expanded Dhaka map** — 9 stops: Uttara → Airport → Khilkhet → Kuril →
+  Banani → Mohakhali → Farmgate → Gulistan → Mirpur, with Kuril flyover,
+  Banani towers, Mohakhali terminal, Bangla+English signs
+- **6 buses** — City Local, Green City Coach, Dhaka Metro Double-Decker,
+  Night Sleeper, City Mini Bus (flame livery), Dhaka Nagar Double-Decker
+  (wave livery); garage showroom lineup, live destination board, driver figure
+- **Route selection** — 3 route cards (City Short / Airport Express Lv 2 /
+  Full Dhaka Loop) with stars saved per route, objective banner
+  (পরের স্টপ…), served/total counter, route progress bar
+- **Parking missions** — timed depot bay with hold-to-complete reward
+- **Services** — ⛽ fuel, 🔧 repair garage, 🧼 bus wash with dirt build-up;
+  drive in, stop, press 🧰/F; marked on the minimap
+- **Career** — profile card with editable driver name + ranks, big START,
+  real once-per-day daily reward, 10 missions
+- **Handling & traffic** — suspension roll/pitch, steering return,
+  progressive braking; traffic lane-changing + signal compliance
+- **Cockpit/HUD** — arms on the wheel, GPS phone mount, D/N/R selector
+  (real neutral), hazard/indicators, H-pattern shifter in MANUAL,
+  optional neon dash accent, top fuel bar
+
+### From Update 2.1
 
 - **Touch steering wheel** — drag/rotate to steer (±135°, auto-centers on
   release, sensitivity setting applies); ◀ ▶ buttons and keyboard still work
 - **Dhaka-inspired ring-road district** — Uttara → Airport → Khilkhet →
   Farmgate → Gulistan → Mirpur route with Bangla signs, flyover, footbridge, airport
   terminal, depot and filling station
-- **4 buses** — City Local, Green City Coach, Dhaka Metro Double-Decker and
-  the unlockable Night Sleeper, with paint colours, upgrades, repair and refuel
 - **Driving physics** — 5-gear AUTOMATIC/MANUAL gearbox, handbrake drift,
   RPM dashboard, engine audio that follows RPM, doors blocked while moving
 - **Traffic AI** — cars, CNG auto-rickshaws, cycle rickshaws, motorcycles,
@@ -48,6 +68,7 @@ browser, fully offline, landscape, fictional bus branding only.
 | Horn / lights | H / L | On-screen buttons |
 | AUTO/MANUAL gearbox | M | AUTO/MANUAL button |
 | Manual gear down/up | [ / ] | − / + buttons |
+| Service (fuel/repair/wash) | F | 🧰 button |
 | Pause | P / Esc | Pause button |
 
 ## Play the build
@@ -87,13 +108,13 @@ were ported into the playable game in `Game/`.
 - The playable game is stylised low-poly 3D (Three.js), not photorealistic
   Unity — chosen so one build runs offline on Android and PC.
 - The map is one Dhaka-inspired district loop, not the full city.
-- Multiplayer is planned for a future update and is **not** faked in 2.1.
+- Multiplayer is planned for a future update and is **not** faked in 2.2.
 - No real bus company names or logos are used.
 
 ## Roadmap
 
-1. Larger Dhaka map (Uttara → Airport Road → Khilkhet → Farmgate and beyond)
-2. More buses, routes, missions and garage customisation
+1. ~~Larger Dhaka map~~ — Kuril/Banani/Mohakhali added in 2.2; more zones next
+2. ~~More buses, routes, missions~~ — added in 2.2; deeper garage customisation next
 3. Unity production build using the WheelCollider/touch/passenger scripts
 4. Traffic AI and Android performance profiling
 5. Real multiplayer with a game server
