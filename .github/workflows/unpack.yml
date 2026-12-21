@@ -1,0 +1,48 @@
+name: Unpack repository contents
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "repo-contents.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Unpack repository contents
+        run: |
+          set -e
+          unzip -o repo-contents.zip
+          rm repo-contents.zip .github/workflows/unpack.yml
+          ls -R | head -100
+
+      - name: Validate contents
+        run: |
+          set -e
+          test -f README.md
+          test -f Unity/Assets/BangladeshBusSimulator/Scripts/BusController.cs
+          test -f Game/src/game.js
+          test -f Docs/Bangladesh-Bus-Simulator-Development-Blueprint.pdf
+          test -f Builds/Bangladesh-Bus-Simulator-v2.0.zip
+          test -f Prompts/AI_DEVELOPMENT_PROMPTS.md
+          test -f .github/workflows/ci.yml
+          test -f .github/workflows/release.yml
+          node --check Game/src/game.js
+          python3 Game/build_standalone.py
+          echo "Validation OK"
+
+      - name: Commit unpacked files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Add Bangladesh Bus Simulator: Unity C# scripts, game files, PDF docs, AI prompts, ZIP build and GitHub Actions"
+          git push
